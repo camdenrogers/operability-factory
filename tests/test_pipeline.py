@@ -77,7 +77,7 @@ def test_first_service_end_to_end_matches_reference(profile, first_service_intak
     assert 'http_route=\\"/api/predict\\",le=\\"0.5\\"' in locals_tf
     assert 'threshold        = "0.0720"' in locals_tf and 'threshold        = "0.0300"' in locals_tf
     versions = out["operability/terraform/versions.tf"]
-    assert 'bucket = "operability-factory-mvp-tfstate"' in versions  # the platform's bucket, not the service's
+    assert 'bucket = "operability-factory-tfstate"' in versions  # the platform's bucket, not the service's
     assert 'prefix = "operability/pcfb-backend/test"' in versions
     # Helm templates aren't edited yet (milestone 3); the env block is a manual step instead.
     assert "backend/Dockerfile" in out and not any(f.startswith("deploy/") for f in out)

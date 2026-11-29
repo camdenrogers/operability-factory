@@ -123,7 +123,7 @@ def test_cloud_run_bundle(profile):
     assert set(bundle.files) == {"platform/gcp/main.tf", ".github/workflows/platform.yml",
                                  ".github/workflows/operability-apply.yml"}
     tf = bundle.files["platform/gcp/main.tf"]
-    assert 'bucket = "operability-factory-mvp-tfstate"' in tf and "min_instance_count = 0" in tf
+    assert 'bucket = "operability-factory-tfstate"' in tf and "min_instance_count = 0" in tf
     assert "$${env:INGEST_KEY}" in tf  # collector placeholders escaped from Terraform interpolation
     apply = yaml.safe_load(bundle.files[".github/workflows/operability-apply.yml"])
     assert "workflow_call" in apply[True]  # YAML 1.1 reads the `on:` key as True

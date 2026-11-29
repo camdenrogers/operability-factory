@@ -17,9 +17,9 @@ backend:
 # The MVP runs it on Cloud Run in the factory's own GCP project, separate from every service it onboards.
 platform:
   gcp:
-    project: operability-factory-mvp
+    project: operability-factory
     region: us-central1
-    state_bucket: operability-factory-mvp-tfstate
+    state_bucket: operability-factory-tfstate
     repo: https://github.com/camdenrogers/operability-factory   # platform Terraform + central apply workflow
     grafana_token_secret: grafana-editor-token
     contact_point_secret: alert-email
