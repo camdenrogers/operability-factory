@@ -34,7 +34,8 @@ def test_kubernetes_adds_env_and_secret_ref_keeping_comments(tmp_path):
     env = yaml.safe_load(text)["spec"]["template"]["spec"]["containers"][0]["env"]
     assert {"name": "OTEL_SERVICE_NAME", "value": "svc"} in env
     assert {"name": "OTEL_EXPORTER_OTLP_HEADERS",
-            "valueFrom": {"secretKeyRef": {"name": "otlp-headers", "key": "OTEL_EXPORTER_OTLP_HEADERS"}}} in env
+            "valueFrom": {"secretKeyRef": {"name": "otlp-headers", "key": "OTEL_EXPORTER_OTLP_HEADERS",
+                                                    "optional": True}}} in env
     assert result.manual_steps  # the secret must be created by a human
 
 

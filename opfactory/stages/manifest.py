@@ -72,6 +72,26 @@ def run(ctx: RunContext) -> None:
     ctx.state["manifest"] = manifest
     ctx.state["runbook_base_url"] = _runbook_base_url(manifest.repo)
     ctx.write(f"{OPERABILITY_DIR}/service.yaml", HEADER + manifest.to_yaml(), "service manifest")
+    _codeowners(ctx, facts)
+
+
+def _codeowners(ctx: RunContext, facts) -> None:
+    """Make the owners from the intake required reviewers of operability/ changes."""
+    handles = ctx.intake.owner_handles
+    if not handles:
+        ctx.log("CODEOWNERS not changed", "no owner_handles in the intake")
+        return
+    bad = [h for h in handles if not re.fullmatch(r"@[\w.-]+(/[\w.-]+)?", h)]
+    if bad:
+        raise StageFailed(f"owner_handles must be GitHub users or teams like @user or @org/team: {bad}")
+    path = next((f for f in ("CODEOWNERS", ".github/CODEOWNERS", "docs/CODEOWNERS") if f in facts.files),
+                ".github/CODEOWNERS")
+    current = (ctx.repo_dir / path).read_text() if (ctx.repo_dir / path).exists() else ""
+    line = f"/{OPERABILITY_DIR}/ {' '.join(handles)}"
+    kept = [ln for ln in current.splitlines() if not ln.startswith(f"/{OPERABILITY_DIR}/")]
+    header = [] if current else ["# Owners review changes to the files below."]
+    ctx.write(path, "\n".join(header + kept + [line]) + "\n", "owners review operability changes")
+    ctx.log(f"{path}: {line}", "owners from the intake must review operability changes")
 
 
 def _check_journey_routes(ctx: RunContext, manifest: ServiceManifest, detection: Detection) -> None:

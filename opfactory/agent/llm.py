@@ -45,7 +45,8 @@ class Usage:
             setattr(self, f, getattr(self, f) + getattr(other, f))
 
     def summary(self) -> str:
-        return (f"{self.calls} model call(s), {self.cached} from cache, "
+        reused = f" ({self.cached} reused from cache)" if self.cached else ""
+        return (f"{self.calls + self.cached} answer(s){reused}, "
                 f"{self.input_tokens:,} input / {self.output_tokens:,} output tokens")
 
 

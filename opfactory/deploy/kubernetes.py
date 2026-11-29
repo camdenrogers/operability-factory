@@ -5,7 +5,8 @@ from pathlib import PurePosixPath
 
 from ..discovery import DeployTarget, Repo
 from ..packs.base import FileEdit
-from .base import DeployAdapter, DeployError, EnvSetting, InjectResult, dump_all, round_trip_yaml, secret_step
+from .base import (DeployAdapter, DeployError, EnvSetting, InjectResult, dump_all, k8s_env_entry,
+                   round_trip_yaml, secret_step)
 
 WORKLOADS = {"Deployment", "StatefulSet", "DaemonSet"}
 
@@ -37,8 +38,7 @@ class KubernetesAdapter(DeployAdapter):
         result = InjectResult()
         env_list = container.setdefault("env", [])
         for s in env:
-            entry = {"name": s.name, "value": s.value} if s.secret is None else \
-                {"name": s.name, "valueFrom": {"secretKeyRef": {"name": s.secret, "key": s.name}}}
+            entry = k8s_env_entry(s)
             existing = next((e for e in env_list if e.get("name") == s.name), None)
             if existing is None:
                 env_list.append(entry)

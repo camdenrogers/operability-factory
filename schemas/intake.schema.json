@@ -1,5 +1,44 @@
 {
   "$defs": {
+    "CiSettings": {
+      "description": "How the generated workflow gets credentials for `terraform plan/apply`. Without it, CI only validates.",
+      "properties": {
+        "auth": {
+          "enum": [
+            "gcp-workload-identity",
+            "github-secrets"
+          ],
+          "title": "Auth",
+          "type": "string"
+        },
+        "gcp": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/GcpWorkloadIdentity"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null
+        },
+        "grafana_token_secret": {
+          "default": "ci-grafana-sa-token",
+          "title": "Grafana Token Secret",
+          "type": "string"
+        },
+        "contact_point_secret": {
+          "default": "alert-email",
+          "title": "Contact Point Secret",
+          "type": "string"
+        }
+      },
+      "required": [
+        "auth"
+      ],
+      "title": "CiSettings",
+      "type": "object"
+    },
     "DeploySettings": {
       "properties": {
         "source": {
@@ -28,6 +67,38 @@
         }
       },
       "title": "DeploySettings",
+      "type": "object"
+    },
+    "GcpWorkloadIdentity": {
+      "description": "CI authenticates to GCP with workload identity federation; secrets come from Secret Manager.",
+      "properties": {
+        "workload_identity_provider": {
+          "title": "Workload Identity Provider",
+          "type": "string"
+        },
+        "planner_service_account": {
+          "description": "Read-only identity used on pull requests",
+          "title": "Planner Service Account",
+          "type": "string"
+        },
+        "deployer_service_account": {
+          "description": "Identity used to apply after merge",
+          "title": "Deployer Service Account",
+          "type": "string"
+        },
+        "secret_project": {
+          "description": "Project holding the secrets named below",
+          "title": "Secret Project",
+          "type": "string"
+        }
+      },
+      "required": [
+        "workload_identity_provider",
+        "planner_service_account",
+        "deployer_service_account",
+        "secret_project"
+      ],
+      "title": "GcpWorkloadIdentity",
       "type": "object"
     },
     "Journey": {
@@ -220,6 +291,15 @@
       "title": "Owner",
       "type": "string"
     },
+    "owner_handles": {
+      "default": [],
+      "description": "GitHub users/teams (e.g. @org/team) for CODEOWNERS",
+      "items": {
+        "type": "string"
+      },
+      "title": "Owner Handles",
+      "type": "array"
+    },
     "criticality": {
       "description": "A tier name from the factory profile, e.g. tier-2",
       "title": "Criticality",
@@ -249,6 +329,17 @@
       "anyOf": [
         {
           "$ref": "#/$defs/TerraformBackend"
+        },
+        {
+          "type": "null"
+        }
+      ],
+      "default": null
+    },
+    "ci": {
+      "anyOf": [
+        {
+          "$ref": "#/$defs/CiSettings"
         },
         {
           "type": "null"

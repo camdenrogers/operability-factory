@@ -9,7 +9,7 @@ from pathlib import Path, PurePosixPath
 import yaml
 from pydantic import BaseModel
 
-from ..deploy.base import EnvSetting
+from ..deploy.base import EnvSetting, k8s_env_entry
 from ..deploy.helm_render import compare, containers, find_service_image, render, WORKLOAD_KINDS
 from ..packs.base import FileEdit
 from .brief import UNTRUSTED
@@ -19,7 +19,7 @@ SYSTEM = f"""You edit Helm charts. You make the smallest change that achieves th
 existing style: if several workloads share an env helper or named template, add the variables there
 once rather than repeating them. You never change anything else: no reformatting, no renamed
 resources, no new resources, no changes to values that already exist. Secrets are referenced with
-secretKeyRef by name; you never create Secret objects and never write secret values.
+secretKeyRef by name (optional: true, exactly as given); you never create Secret objects and never write secret values.
 
 {UNTRUSTED}"""
 
@@ -35,9 +35,7 @@ class HelmEdit(BaseModel):
 
 
 def env_yaml(env: list[EnvSetting]) -> str:
-    items = [{"name": s.name, "value": s.value} if s.secret is None else
-             {"name": s.name, "valueFrom": {"secretKeyRef": {"name": s.secret, "key": s.name}}} for s in env]
-    return yaml.safe_dump(items, sort_keys=False)
+    return yaml.safe_dump([k8s_env_entry(s) for s in env], sort_keys=False)
 
 
 def add_env_to_chart(llm: LLM, repo_dir: Path, chart_rel: str, environment: str, names: set[str],

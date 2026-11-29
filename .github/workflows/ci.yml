@@ -1,0 +1,49 @@
+name: CI
+
+on:
+  pull_request:
+  push:
+    branches: [main]
+
+permissions:
+  contents: read
+
+concurrency:
+  group: ci-${{ github.ref }}
+  cancel-in-progress: true
+
+env:
+  HELM_VERSION: v4.3.2
+
+jobs:
+  test:
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1  # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: hashicorp/setup-terraform@dfe3c3f87815947d99a8997f908cb6525fc44e9e  # v4.0.1
+        with:
+          terraform_version: 1.17.2
+          terraform_wrapper: false
+      - name: Install helm (checksum verified)
+        run: |
+          set -euo pipefail
+          cd "$RUNNER_TEMP"
+          curl -fsSLO "https://get.helm.sh/helm-$HELM_VERSION-linux-amd64.tar.gz"
+          curl -fsSLO "https://get.helm.sh/helm-$HELM_VERSION-linux-amd64.tar.gz.sha256sum"
+          sha256sum -c "helm-$HELM_VERSION-linux-amd64.tar.gz.sha256sum"
+          tar -xzf "helm-$HELM_VERSION-linux-amd64.tar.gz"
+          sudo install -m 0755 linux-amd64/helm /usr/local/bin/helm
+      - name: Install the factory
+        run: |
+          python3 -m venv .venv
+          .venv/bin/pip install --quiet -e '.[dev]'
+      - name: No secrets in the repo
+        run: python3 scripts/check_secrets.py --repo
+      - name: JSON Schemas match the models
+        run: |
+          .venv/bin/python -m opfactory schema
+          git diff --exit-code schemas/
+      - name: Tests (offline; live Claude API tests are excluded by default)
+        run: .venv/bin/pytest -q

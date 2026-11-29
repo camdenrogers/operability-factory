@@ -17,6 +17,8 @@ python3 -m venv .venv && .venv/bin/pip install -e '.[dev]'
 .venv/bin/python -m opfactory onboard services/pcfb -v        # first test service, clones from GitHub
 .venv/bin/python -m opfactory draft <git-url> --name <svc>    # agent drafts services/<svc>/intake.yaml
 .venv/bin/python -m opfactory onboard services/<svc> --no-agent  # deterministic, no LLM calls
+.venv/bin/python -m opfactory pr services/<svc> --dry-run      # preview the PR description
+.venv/bin/python -m opfactory pr services/<svc>                # open/update the PR (the human approval step)
 .venv/bin/python -m opfactory schema                          # regenerate schemas/*.json after model changes
 .venv/bin/pytest -q                                           # offline tests (needs terraform and helm on PATH)
 .venv/bin/pytest -q -m live                                   # live Claude API tests: costs money, ask first

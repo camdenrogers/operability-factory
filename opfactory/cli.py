@@ -2,6 +2,7 @@
 
   opfactory draft <repo-url-or-path>     agent drafts services/<name>/intake.yaml for a human to review
   opfactory onboard services/<name>      run the pipeline for a service (dir with intake.yaml, or the file)
+  opfactory pr services/<name>           open or update the PR for the last reviewed run (the approval step)
   opfactory schema                       write JSON Schemas for profile, intake and manifest to schemas/
 
 Agent steps (intake drafting, Helm edits, runbook notes) use Claude when ANTHROPIC_API_KEY is set and the
@@ -41,6 +42,12 @@ def main(argv: list[str] | None = None) -> int:
     draft.add_argument("--profile", default=str(ROOT / "profiles" / "default.yaml"))
     draft.add_argument("--force", action="store_true", help="overwrite an existing intake.yaml")
 
+    pr = sub.add_parser("pr", help="open or update the PR for the last run (after reviewing it)")
+    pr.add_argument("service", help="services/<name> directory or path to an intake.yaml")
+    pr.add_argument("--profile", default=str(ROOT / "profiles" / "default.yaml"))
+    pr.add_argument("--out", help="run directory (default: workspace/runs/<service>-<env>)")
+    pr.add_argument("--dry-run", action="store_true", help="print the PR description; don't touch GitHub")
+
     sub.add_parser("schema", help="write JSON Schemas to schemas/")
 
     args = parser.parse_args(argv)
@@ -48,6 +55,8 @@ def main(argv: list[str] | None = None) -> int:
         return _schema()
     if args.command == "draft":
         return _draft(args)
+    if args.command == "pr":
+        return _pr(args)
     return _onboard(args)
 
 
@@ -169,6 +178,28 @@ def _draft(args) -> int:
             print(f"  ? {q}")
     print(f"\nWrote {out.relative_to(ROOT)}. Review it, then: python -m opfactory onboard services/{name}")
     print(f"Agent usage: {usage.summary()}")
+    return 0
+
+
+def _pr(args) -> int:
+    from .pipeline import default_out_dir
+    from .pr import PRError, _load_run, open_pr, render_description
+
+    intake_path = Path(args.service)
+    intake_path = intake_path / "intake.yaml" if intake_path.is_dir() else intake_path
+    try:
+        profile = FactoryProfile.load(args.profile)
+        intake = ServiceIntake.load(intake_path)
+        run_dir = Path(args.out) if args.out else default_out_dir(intake)
+        if args.dry_run:
+            print(render_description(profile, intake, run_dir, _load_run(run_dir)))
+            return 0
+        result = open_pr(profile, intake, run_dir)
+    except PRError as exc:
+        print(f"error: {exc}", file=sys.stderr)
+        return 1
+    action = "Opened" if result.created else "Updated"
+    print(f"{action} {result.url}" + ("" if result.pushed else " (branch already up to date)"))
     return 0
 
 

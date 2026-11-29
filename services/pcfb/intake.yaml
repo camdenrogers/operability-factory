@@ -5,6 +5,7 @@ repo:
   ref: main
   component: backend          # the repo also has a frontend
 owner: camdenrogers
+owner_handles: ["@camdenrogers"]
 criticality: tier-2
 environment: test
 
@@ -23,3 +24,15 @@ terraform_backend:
   config:
     bucket: pcfb-platform-tfstate
     prefix: operability
+
+# CI plans on PRs and applies after merge with the repo's existing workload identity setup
+# (same provider and service accounts as its own workflows). Secrets are referenced by name only.
+ci:
+  auth: gcp-workload-identity
+  gcp:
+    workload_identity_provider: projects/595106518535/locations/global/workloadIdentityPools/github/providers/github
+    planner_service_account: ci-planner@pcfb-platform.iam.gserviceaccount.com
+    deployer_service_account: ci-deployer@pcfb-platform.iam.gserviceaccount.com
+    secret_project: pcfb-platform
+  grafana_token_secret: ci-grafana-sa-token
+  contact_point_secret: alert-email

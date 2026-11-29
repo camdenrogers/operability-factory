@@ -39,6 +39,14 @@ class DeployAdapter(ABC):
         """Set `env` on the workload. `agent` (an agent.LLM or None) is for adapters that need one."""
 
 
+def k8s_env_entry(s: EnvSetting) -> dict:
+    """The Kubernetes env entry for a setting. Secret references are optional: if the secret is missing,
+    the pod still starts and only telemetry export fails. Observability must never block the app."""
+    if s.secret is None:
+        return {"name": s.name, "value": s.value}
+    return {"name": s.name, "valueFrom": {"secretKeyRef": {"name": s.secret, "key": s.name, "optional": True}}}
+
+
 def round_trip_yaml() -> YAML:
     """YAML loader/dumper that keeps comments, key order and quoting, so PR diffs stay small."""
     y = YAML()

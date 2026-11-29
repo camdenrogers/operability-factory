@@ -5,7 +5,7 @@ from pathlib import PurePosixPath
 
 from ..discovery import Repo, discover
 from ..pipeline import RunContext, StageFailed
-from ..source import SourceError, checkout
+from ..source import SourceError, checkout, default_branch
 
 DEPLOY_PRIORITY = ["helm", "kubernetes", "compose"]
 
@@ -16,6 +16,7 @@ def run(ctx: RunContext) -> None:
     except SourceError as exc:
         raise StageFailed(str(exc)) from exc
     ctx.state["source"] = description
+    ctx.state["default_branch"] = default_branch(ctx.intake.repo)
     ctx.log(f"Working copy from {description}", "The original repo is never modified; secret files (.env, keys) are not copied.")
 
     repo = Repo(path)

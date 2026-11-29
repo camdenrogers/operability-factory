@@ -88,6 +88,7 @@ HELPER_OK = '''{{- define "shop.env" -}}
     secretKeyRef:
       name: otlp-headers
       key: OTEL_EXPORTER_OTLP_HEADERS
+      optional: true
 {{- end }}
 '''
 

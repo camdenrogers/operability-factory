@@ -8,8 +8,10 @@ from __future__ import annotations
 
 from pathlib import PurePosixPath
 
+import yaml
+
 from ..discovery import DeployTarget, Repo
-from .base import DeployAdapter, EnvSetting, InjectResult, secret_step
+from .base import DeployAdapter, EnvSetting, InjectResult, k8s_env_entry, secret_step
 from .helm_render import RenderError, helm_available
 
 
@@ -36,14 +38,7 @@ class HelmAdapter(DeployAdapter):
 
 def _manual(target: DeployTarget, workload: str, env: list[EnvSetting], secrets: list[str],
             extra_note: str) -> InjectResult:
-    lines = ["env:"]
-    for s in env:
-        if s.secret is None:
-            lines += [f"  - name: {s.name}", f"    value: {s.value!r}".replace("'", '"')]
-        else:
-            lines += [f"  - name: {s.name}", "    valueFrom:", "      secretKeyRef:",
-                      f"        name: {s.secret}", f"        key: {s.name}"]
-    block = "\n".join(lines)
+    block = yaml.safe_dump({"env": [k8s_env_entry(s) for s in env]}, sort_keys=False).rstrip()
     step = (f"Add these variables to the '{workload}' container (and any job that runs the same image) "
             f"in {target.path}/templates:\n\n```yaml\n{block}\n```")
     return InjectResult(notes=[f"{target.path} is a Helm chart. {extra_note}"], manual_steps=[step, *secrets],

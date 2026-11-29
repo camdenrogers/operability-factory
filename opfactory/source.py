@@ -54,6 +54,18 @@ def checkout(source: RepoSource, dest: Path) -> tuple[Path, str]:
     return dest, f"{source.url} @ {sha}"
 
 
+def default_branch(source: RepoSource) -> str:
+    """The remote's default branch (from the clone cache), or 'main' for local copies."""
+    if source.url:
+        cache = WORKSPACE / "cache" / re.sub(r"[^A-Za-z0-9]+", "-", source.url).strip("-")
+        try:
+            ref = _git("symbolic-ref", "--short", "refs/remotes/origin/HEAD", cwd=cache).strip()
+            return ref.removeprefix("origin/")
+        except (subprocess.CalledProcessError, FileNotFoundError, NotADirectoryError):
+            pass
+    return "main"
+
+
 def _git(*args: str, cwd: Path | None = None) -> str:
     return subprocess.run(["git", *args], cwd=cwd, check=True, capture_output=True, text=True, timeout=300).stdout
 

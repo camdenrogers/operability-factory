@@ -78,7 +78,7 @@ def _env_ok(env: list[dict], want: EnvSetting) -> bool:
         if want.secret is None:
             return str(e.get("value")) == want.value
         ref = ((e.get("valueFrom") or {}).get("secretKeyRef")) or {}
-        return ref.get("name") == want.secret and ref.get("key") == want.name
+        return ref.get("name") == want.secret and ref.get("key") == want.name and ref.get("optional") is True
     return False
 
 

@@ -74,15 +74,40 @@ class DeploySettings(BaseModel):
     path: str | None = Field(default=None, description="Chart or manifest directory, if detection should be skipped")
 
 
+class GcpWorkloadIdentity(BaseModel):
+    """CI authenticates to GCP with workload identity federation; secrets come from Secret Manager."""
+    workload_identity_provider: str
+    planner_service_account: str = Field(description="Read-only identity used on pull requests")
+    deployer_service_account: str = Field(description="Identity used to apply after merge")
+    secret_project: str = Field(description="Project holding the secrets named below")
+
+
+class CiSettings(BaseModel):
+    """How the generated workflow gets credentials for `terraform plan/apply`. Without it, CI only validates."""
+    auth: Literal["gcp-workload-identity", "github-secrets"]
+    gcp: GcpWorkloadIdentity | None = None
+    # Names (never values) of the secrets holding the backend API token and the alert contact address.
+    grafana_token_secret: str = "ci-grafana-sa-token"
+    contact_point_secret: str = "alert-email"
+
+    @model_validator(mode="after")
+    def _gcp_settings(self) -> CiSettings:
+        if self.auth == "gcp-workload-identity" and self.gcp is None:
+            raise ValueError("ci.auth is gcp-workload-identity but ci.gcp is missing")
+        return self
+
+
 class ServiceIntake(YamlModel):
     name: str = Field(pattern=r"^[a-z0-9][a-z0-9-]*$", description="Service name; becomes OTEL_SERVICE_NAME")
     repo: RepoSource
     owner: str
+    owner_handles: list[str] = Field(default=[], description="GitHub users/teams (e.g. @org/team) for CODEOWNERS")
     criticality: str = Field(description="A tier name from the factory profile, e.g. tier-2")
     environment: str = "test"
     deploy: DeploySettings = DeploySettings()
     journeys: list[Journey] = []
     terraform_backend: TerraformBackend | None = None
+    ci: CiSettings | None = None
 
     @field_validator("journeys")
     @classmethod
