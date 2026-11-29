@@ -1,7 +1,7 @@
 # CLAUDE.md
 
 Conventions for working in this repo. The spec is [docs/SPEC.md](docs/SPEC.md); key choices are in
-[docs/DECISIONS.md](docs/DECISIONS.md).
+[docs/DECISIONS.md](docs/DECISIONS.md); what's next is in [docs/BACKLOG.md](docs/BACKLOG.md) (top item first).
 
 ## What this is
 

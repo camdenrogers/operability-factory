@@ -52,3 +52,5 @@ All six milestones are done:
 
 Plus a central OpenTelemetry collector on Cloud Run in the factory's own GCP project, so onboarded services
 need no backend credentials.
+
+**Next:** seamless multi-environment onboarding (test → prod through the UI). Full list: [docs/BACKLOG.md](docs/BACKLOG.md).
