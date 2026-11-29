@@ -1,0 +1,16 @@
+# Intake for the second sample service (lives in this repo under examples/).
+name: bookshelf
+repo:
+  path: examples/bookshelf
+owner: platform-team
+criticality: tier-3
+environment: test
+
+journeys:
+  - name: Look up a book
+    routes: ["GET /books", "GET /books/<int:book_id>"]
+    slis: [availability, latency]
+  - name: Place an order
+    routes: ["POST /orders"]
+    slis: [availability]
+    availability_target: 0.99

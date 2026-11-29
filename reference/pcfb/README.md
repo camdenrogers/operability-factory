@@ -128,11 +128,12 @@ verify step or in `opfactory verify`.
 1. **Label names in Grafana Cloud.** Queries assume the OTLP gateway maps `service.name` → `job` (no
    `service.namespace` set) and promotes `deployment.environment.name` → `deployment_environment_name`.
    If the environment isn't promoted, filter with a join on `target_info` instead.
-2. **Metric names.** `http_server_request_duration_seconds_{bucket,count}` with `http_route`,
-   `http_response_status_code` (stable HTTP semconv); `http_client_request_duration_seconds_*` with
-   `server_address`; `process_cpu_time_seconds_total` from system metrics.
-3. **Bucket boundary.** The latency SLI needs an `le="0.5"` bucket; it's in the SDK's default seconds
-   boundaries, but the pack should set explicit boundaries to be sure.
+2. **Metric names.** ✅ *Verified 2026-11-28* for FastAPI and Flask with SDK 1.45.2 / 0.66b2
+   (`tests/test_python_pack.py::test_metric_contract`): `http_server_request_duration_seconds_{bucket,count}`
+   with `http_route` (the framework's route template), `http_response_status_code`, `http_request_method`.
+   Still open: `http_client_request_duration_seconds_*` with `server_address`; `process_cpu_time_seconds_total`.
+3. **Bucket boundary.** ✅ *Verified*: `le="0.5"` exists by default. Grafana Cloud formats integer bounds as
+   `1` (Go), not `1.0` (Python exporter); the adapter writes the Grafana form.
 4. **Heartbeat.** `target_info` is written on every metrics export, so it disappears when the process
    stops. Short-lived processes (the refresh job) export only at exit and are excluded from it.
 5. **Prometheus data source UID** is `grafanacloud-prom` (a profile setting).

@@ -1,0 +1,23 @@
+# Generated data: everything service-specific lives here. The other files are the same for every service.
+locals {
+  service          = {{ service | hcl }}
+  environment      = {{ environment | hcl }}
+  owner            = {{ owner | hcl }}
+  tier             = {{ tier | hcl }}
+  folder_title     = {{ folder_title | hcl }}
+  datasource_uid   = {{ datasource_uid | hcl }}
+  selector         = {{ selector | hcl }}
+  dashboard_title  = {{ dashboard_title | hcl }}
+
+  # One entry per SLO. good/total are raw counter selectors.
+  slos = {{ slos | hcl(1) }}
+
+  # Multi-window, multi-burn-rate alerts: expr returns a series only while both windows burn too fast.
+  burn_alerts = {{ burn_alerts | hcl(1) }}
+{% if heartbeat %}
+
+  # Server health: the SDK exports metrics every 60 s even with no traffic, so a missing
+  # target_info series means the process is down, not idle.
+  heartbeat = {{ heartbeat | hcl(1) }}
+{% endif %}
+}

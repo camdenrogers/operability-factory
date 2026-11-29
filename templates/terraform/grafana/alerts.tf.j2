@@ -1,0 +1,115 @@
+resource "grafana_rule_group" "burn_rate" {
+  name             = "${local.service}-${local.environment}-slo-burn"
+  folder_uid       = grafana_folder.service.uid
+  interval_seconds = 60
+
+  dynamic "rule" {
+    for_each = local.burn_alerts
+    content {
+      name      = rule.key
+      condition = "B"
+      for       = rule.value.for_duration
+      # Quiet periods have no requests, so no data is normal. Outages are caught by the heartbeat.
+      no_data_state  = "OK"
+      exec_err_state = "Error"
+
+      labels = {
+        service     = local.service
+        environment = local.environment
+        slo         = rule.value.slo
+        severity    = rule.value.severity
+      }
+
+      annotations = {
+        summary     = rule.value.summary
+        description = "Error ratio is above ${rule.value.threshold} over both ${rule.value.long_window} and ${rule.value.short_window}."
+        runbook_url = rule.value.runbook_url
+      }
+
+      notification_settings {
+        contact_point = grafana_contact_point.owner.name
+      }
+
+      data {
+        ref_id         = "A"
+        datasource_uid = local.datasource_uid
+        relative_time_range {
+          from = rule.value.lookback_seconds
+          to   = 0
+        }
+        model = jsonencode({ refId = "A", instant = true, expr = rule.value.expr })
+      }
+
+      data {
+        ref_id         = "B"
+        datasource_uid = "__expr__"
+        relative_time_range {
+          from = 0
+          to   = 0
+        }
+        model = jsonencode({
+          refId      = "B"
+          type       = "threshold"
+          expression = "A"
+          conditions = [{ evaluator = { type = "gt", params = [0] } }]
+        })
+      }
+    }
+  }
+}
+{% if heartbeat %}
+
+resource "grafana_rule_group" "heartbeat" {
+  name             = "${local.service}-${local.environment}-heartbeat"
+  folder_uid       = grafana_folder.service.uid
+  interval_seconds = 60
+
+  rule {
+    name           = "not-reporting"
+    condition      = "B"
+    for            = local.heartbeat.for_duration
+    no_data_state  = "OK" # absent_over_time returns nothing while healthy
+    exec_err_state = "Error"
+
+    labels = {
+      service     = local.service
+      environment = local.environment
+      severity    = local.heartbeat.severity
+    }
+
+    annotations = {
+      summary     = local.heartbeat.summary
+      runbook_url = local.heartbeat.runbook_url
+    }
+
+    notification_settings {
+      contact_point = grafana_contact_point.owner.name
+    }
+
+    data {
+      ref_id         = "A"
+      datasource_uid = local.datasource_uid
+      relative_time_range {
+        from = local.heartbeat.lookback_seconds
+        to   = 0
+      }
+      model = jsonencode({ refId = "A", instant = true, expr = local.heartbeat.expr })
+    }
+
+    data {
+      ref_id         = "B"
+      datasource_uid = "__expr__"
+      relative_time_range {
+        from = 0
+        to   = 0
+      }
+      model = jsonencode({
+        refId      = "B"
+        type       = "threshold"
+        expression = "A"
+        conditions = [{ evaluator = { type = "gt", params = [0] } }]
+      })
+    }
+  }
+}
+{% endif %}

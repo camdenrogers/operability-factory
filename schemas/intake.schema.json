@@ -1,0 +1,268 @@
+{
+  "$defs": {
+    "DeploySettings": {
+      "properties": {
+        "source": {
+          "default": "auto",
+          "enum": [
+            "auto",
+            "helm",
+            "kubernetes",
+            "compose"
+          ],
+          "title": "Source",
+          "type": "string"
+        },
+        "path": {
+          "anyOf": [
+            {
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "description": "Chart or manifest directory, if detection should be skipped",
+          "title": "Path"
+        }
+      },
+      "title": "DeploySettings",
+      "type": "object"
+    },
+    "Journey": {
+      "properties": {
+        "name": {
+          "title": "Name",
+          "type": "string"
+        },
+        "routes": {
+          "description": "Routes that make up the journey, e.g. 'GET /api/orders/{id}'",
+          "items": {
+            "type": "string"
+          },
+          "title": "Routes",
+          "type": "array"
+        },
+        "slis": {
+          "default": [
+            "availability",
+            "latency"
+          ],
+          "items": {
+            "enum": [
+              "availability",
+              "latency"
+            ],
+            "type": "string"
+          },
+          "title": "Slis",
+          "type": "array"
+        },
+        "availability_target": {
+          "anyOf": [
+            {
+              "exclusiveMaximum": 1,
+              "exclusiveMinimum": 0,
+              "type": "number"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "description": "Overrides the tier default",
+          "title": "Availability Target"
+        },
+        "latency_threshold_seconds": {
+          "anyOf": [
+            {
+              "exclusiveMinimum": 0,
+              "type": "number"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Latency Threshold Seconds"
+        },
+        "latency_target": {
+          "anyOf": [
+            {
+              "exclusiveMaximum": 1,
+              "exclusiveMinimum": 0,
+              "type": "number"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Latency Target"
+        },
+        "probe": {
+          "default": [],
+          "description": "Requests a load generator can send to exercise the journey",
+          "items": {
+            "type": "string"
+          },
+          "title": "Probe",
+          "type": "array"
+        }
+      },
+      "required": [
+        "name",
+        "routes"
+      ],
+      "title": "Journey",
+      "type": "object"
+    },
+    "RepoSource": {
+      "properties": {
+        "url": {
+          "anyOf": [
+            {
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "description": "Git URL to clone",
+          "title": "Url"
+        },
+        "ref": {
+          "anyOf": [
+            {
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "description": "Branch, tag or commit; default branch if empty",
+          "title": "Ref"
+        },
+        "path": {
+          "anyOf": [
+            {
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "description": "Local checkout to use instead of cloning",
+          "title": "Path"
+        },
+        "component": {
+          "anyOf": [
+            {
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "description": "Sub-directory holding the service, if the repo has several",
+          "title": "Component"
+        }
+      },
+      "title": "RepoSource",
+      "type": "object"
+    },
+    "TerraformBackend": {
+      "properties": {
+        "type": {
+          "enum": [
+            "gcs",
+            "s3",
+            "azurerm",
+            "remote"
+          ],
+          "title": "Type",
+          "type": "string"
+        },
+        "config": {
+          "additionalProperties": {
+            "type": "string"
+          },
+          "description": "Backend settings; prefix/key gets the service and environment appended",
+          "title": "Config",
+          "type": "object"
+        }
+      },
+      "required": [
+        "type",
+        "config"
+      ],
+      "title": "TerraformBackend",
+      "type": "object"
+    }
+  },
+  "additionalProperties": false,
+  "properties": {
+    "name": {
+      "description": "Service name; becomes OTEL_SERVICE_NAME",
+      "pattern": "^[a-z0-9][a-z0-9-]*$",
+      "title": "Name",
+      "type": "string"
+    },
+    "repo": {
+      "$ref": "#/$defs/RepoSource"
+    },
+    "owner": {
+      "title": "Owner",
+      "type": "string"
+    },
+    "criticality": {
+      "description": "A tier name from the factory profile, e.g. tier-2",
+      "title": "Criticality",
+      "type": "string"
+    },
+    "environment": {
+      "default": "test",
+      "title": "Environment",
+      "type": "string"
+    },
+    "deploy": {
+      "$ref": "#/$defs/DeploySettings",
+      "default": {
+        "source": "auto",
+        "path": null
+      }
+    },
+    "journeys": {
+      "default": [],
+      "items": {
+        "$ref": "#/$defs/Journey"
+      },
+      "title": "Journeys",
+      "type": "array"
+    },
+    "terraform_backend": {
+      "anyOf": [
+        {
+          "$ref": "#/$defs/TerraformBackend"
+        },
+        {
+          "type": "null"
+        }
+      ],
+      "default": null
+    }
+  },
+  "required": [
+    "name",
+    "repo",
+    "owner",
+    "criticality"
+  ],
+  "title": "ServiceIntake",
+  "type": "object"
+}

@@ -1,0 +1,37 @@
+[project]
+name = "opfactory"
+version = "0.2.0"
+description = "Operability Factory: turn a service repo into a reviewed GitOps PR that makes it operable."
+requires-python = ">=3.11"
+dependencies = [
+  "pydantic>=2.7",
+  "pyyaml>=6.0",
+  "jinja2>=3.1",
+]
+
+[project.optional-dependencies]
+dev = [
+  "pytest>=8",
+  # Used only by the language-pack metric contract tests.
+  "fastapi", "flask", "httpx",
+  "opentelemetry-sdk", "opentelemetry-exporter-prometheus",
+  "opentelemetry-instrumentation-fastapi", "opentelemetry-instrumentation-flask",
+]
+
+[project.scripts]
+opfactory = "opfactory.cli:main"
+
+[build-system]
+requires = ["setuptools>=69"]
+build-backend = "setuptools.build_meta"
+
+[tool.setuptools.packages.find]
+include = ["opfactory*"]
+
+[tool.setuptools.package-data]
+"*" = ["*.j2"]
+
+[tool.pytest.ini_options]
+testpaths = ["tests"]
+pythonpath = ["."]
+markers = ["network: needs to clone a public repo from GitHub (cached after the first run)"]

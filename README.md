@@ -1,0 +1,42 @@
+# Operability Factory
+
+An assembly line that takes a service repo with no observability and produces one reviewed GitOps pull
+request that makes it operable: OpenTelemetry instrumentation, SLOs, burn-rate alerts, a dashboard,
+runbooks and a readiness score. Vendor-neutral by design; Grafana Cloud is the first backend.
+
+```
+intake ─► manifest ─► instrument ─► SLOs ─► alerts ─► dashboard ─► runbooks ─► compile ─► validate ─► (PR)
+ repo      service.yaml  language pack   OpenSLO   neutral     neutral       markdown    backend      schema,
+ facts                   + deploy adapter          alert spec  dashboard               adapter      terraform,
+                                                                                       (Terraform)  secrets
+```
+
+## Try it
+
+```bash
+python3 -m venv .venv && .venv/bin/pip install -e '.[dev]'
+cp .env.example .env    # fill in; never commit
+.venv/bin/python -m opfactory onboard services/bookshelf -v
+```
+
+Look at `workspace/runs/bookshelf-test/changes.diff`. Nothing is applied anywhere: the factory proposes,
+a human reviews and merges, and the target repo's CI applies.
+
+## Layout
+
+| Path | What |
+|---|---|
+| `opfactory/` | Engine: `pipeline.py`, `stages/`, `packs/` (languages), `deploy/` (deploy targets), `adapters/` (backends), `models/` |
+| `templates/` | Golden templates: OTel env, Terraform for Grafana, runbook |
+| `profiles/` | Factory profiles (one per client/engagement) |
+| `services/` | Per-service intake (and human-edited `service.yaml`) |
+| `examples/` | Second sample service (Flask) |
+| `reference/` | Hand-built reference output for the first test service (milestone 1) |
+| `schemas/` | JSON Schemas for profile, intake and manifest |
+| `docs/` | Spec, decisions, parameterization |
+
+## Status
+
+Milestones 1 (reference design) and 2 (templates + deterministic engine) are done. Next: the LLM agent for
+intake drafting, Helm edits and runbook enrichment (3), readiness score + PR + CI (4), UI (5), fault
+injection and demo (6).

@@ -1,12 +1,7 @@
 """The secret scanner must catch real values, encoded values and token shapes, and never print them."""
 import base64
-import importlib.util
-from pathlib import Path
 
-ROOT = Path(__file__).resolve().parent.parent
-spec = importlib.util.spec_from_file_location("check_secrets", ROOT / "scripts" / "check_secrets.py")
-check_secrets = importlib.util.module_from_spec(spec)
-spec.loader.exec_module(check_secrets)
+from opfactory import secrets as check_secrets
 
 # Fake values are assembled at runtime so this file itself never looks like a secret.
 FAKE_TOKEN = "glc_" + "x1" * 20
@@ -50,3 +45,15 @@ def test_env_file_itself_is_refused():
 def test_non_secret_keys_are_not_needles():
     needles = check_secrets.needles_from_env(ENV)
     assert "https://example.grafana.net/" not in needles
+
+
+def test_redact_removes_values_and_shapes():
+    needles = check_secrets.needles_from_env(ENV)
+    out = check_secrets.redact(f"token={FAKE_TOKEN} key={FAKE_PLAIN}", needles)
+    assert FAKE_TOKEN not in out and FAKE_PLAIN not in out and "REDACTED" in out
+
+
+def test_env_parser_accepts_both_formats(tmp_path):
+    env = tmp_path / ".env"
+    env.write_text("A_TOKEN=one\nB_URL: https://x.example:443/otlp\nexport C_KEY = 'three'\n# comment\n")
+    assert check_secrets.load_env(env) == {"A_TOKEN": "one", "B_URL": "https://x.example:443/otlp", "C_KEY": "three"}

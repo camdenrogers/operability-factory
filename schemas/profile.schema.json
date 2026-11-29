@@ -1,0 +1,312 @@
+{
+  "$defs": {
+    "Backend": {
+      "properties": {
+        "type": {
+          "default": "grafana",
+          "enum": [
+            "grafana",
+            "dynatrace",
+            "gcp"
+          ],
+          "title": "Type",
+          "type": "string"
+        },
+        "grafana": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/GrafanaBackend"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null
+        }
+      },
+      "title": "Backend",
+      "type": "object"
+    },
+    "BurnRate": {
+      "description": "One multi-window burn-rate alert: fires when both windows burn faster than `factor`.",
+      "properties": {
+        "name": {
+          "pattern": "^[a-z0-9-]+$",
+          "title": "Name",
+          "type": "string"
+        },
+        "factor": {
+          "exclusiveMinimum": 0,
+          "title": "Factor",
+          "type": "number"
+        },
+        "long_window": {
+          "pattern": "^\\d+[smhd]$",
+          "title": "Long Window",
+          "type": "string"
+        },
+        "short_window": {
+          "pattern": "^\\d+[smhd]$",
+          "title": "Short Window",
+          "type": "string"
+        },
+        "for_duration": {
+          "default": "2m",
+          "pattern": "^\\d+[smhd]$",
+          "title": "For Duration",
+          "type": "string"
+        },
+        "severity": {
+          "default": "page",
+          "enum": [
+            "page",
+            "ticket"
+          ],
+          "title": "Severity",
+          "type": "string"
+        }
+      },
+      "required": [
+        "name",
+        "factor",
+        "long_window",
+        "short_window"
+      ],
+      "title": "BurnRate",
+      "type": "object"
+    },
+    "ContactPoint": {
+      "properties": {
+        "type": {
+          "const": "email",
+          "default": "email",
+          "title": "Type",
+          "type": "string"
+        },
+        "address_secret": {
+          "pattern": "^[A-Za-z0-9_.-]+$",
+          "title": "Address Secret",
+          "type": "string"
+        }
+      },
+      "required": [
+        "address_secret"
+      ],
+      "title": "ContactPoint",
+      "type": "object"
+    },
+    "GrafanaBackend": {
+      "properties": {
+        "url": {
+          "description": "Grafana stack URL (not secret)",
+          "title": "Url",
+          "type": "string"
+        },
+        "prometheus_datasource_uid": {
+          "default": "grafanacloud-prom",
+          "title": "Prometheus Datasource Uid",
+          "type": "string"
+        },
+        "otlp_endpoint": {
+          "description": "OTLP gateway URL (not secret)",
+          "title": "Otlp Endpoint",
+          "type": "string"
+        },
+        "otlp_instance_id": {
+          "description": "Stack instance ID used as the OTLP Basic-auth user (not secret)",
+          "title": "Otlp Instance Id",
+          "type": "string"
+        }
+      },
+      "required": [
+        "url",
+        "otlp_endpoint",
+        "otlp_instance_id"
+      ],
+      "title": "GrafanaBackend",
+      "type": "object"
+    },
+    "Heartbeat": {
+      "properties": {
+        "enabled": {
+          "default": true,
+          "title": "Enabled",
+          "type": "boolean"
+        },
+        "absent_for": {
+          "default": "10m",
+          "pattern": "^\\d+[smhd]$",
+          "title": "Absent For",
+          "type": "string"
+        }
+      },
+      "title": "Heartbeat",
+      "type": "object"
+    },
+    "LatencyDefault": {
+      "properties": {
+        "threshold_seconds": {
+          "exclusiveMinimum": 0,
+          "title": "Threshold Seconds",
+          "type": "number"
+        },
+        "target": {
+          "exclusiveMaximum": 1,
+          "exclusiveMinimum": 0,
+          "title": "Target",
+          "type": "number"
+        }
+      },
+      "required": [
+        "threshold_seconds",
+        "target"
+      ],
+      "title": "LatencyDefault",
+      "type": "object"
+    },
+    "PullRequest": {
+      "properties": {
+        "branch": {
+          "default": "operability/onboard",
+          "title": "Branch",
+          "type": "string"
+        },
+        "reviewers": {
+          "default": [],
+          "items": {
+            "type": "string"
+          },
+          "title": "Reviewers",
+          "type": "array"
+        },
+        "labels": {
+          "default": [
+            "operability"
+          ],
+          "items": {
+            "type": "string"
+          },
+          "title": "Labels",
+          "type": "array"
+        }
+      },
+      "title": "PullRequest",
+      "type": "object"
+    },
+    "TierDefaults": {
+      "properties": {
+        "availability": {
+          "description": "Share of requests that must not fail with a 5xx",
+          "exclusiveMaximum": 1,
+          "exclusiveMinimum": 0,
+          "title": "Availability",
+          "type": "number"
+        },
+        "latency": {
+          "$ref": "#/$defs/LatencyDefault"
+        }
+      },
+      "required": [
+        "availability",
+        "latency"
+      ],
+      "title": "TierDefaults",
+      "type": "object"
+    }
+  },
+  "additionalProperties": false,
+  "properties": {
+    "name": {
+      "title": "Name",
+      "type": "string"
+    },
+    "backend": {
+      "$ref": "#/$defs/Backend"
+    },
+    "naming": {
+      "additionalProperties": {
+        "type": "string"
+      },
+      "default": {
+        "folder": "{service} ({environment})",
+        "secret_otlp_headers": "otel-exporter-otlp-headers"
+      },
+      "description": "Name patterns. Placeholders: {service}, {environment}",
+      "title": "Naming",
+      "type": "object"
+    },
+    "slo_window": {
+      "default": "28d",
+      "pattern": "^\\d+[smhd]$",
+      "title": "Slo Window",
+      "type": "string"
+    },
+    "tiers": {
+      "additionalProperties": {
+        "$ref": "#/$defs/TierDefaults"
+      },
+      "title": "Tiers",
+      "type": "object"
+    },
+    "burn_rates": {
+      "items": {
+        "$ref": "#/$defs/BurnRate"
+      },
+      "title": "Burn Rates",
+      "type": "array"
+    },
+    "heartbeat": {
+      "$ref": "#/$defs/Heartbeat",
+      "default": {
+        "enabled": true,
+        "absent_for": "10m"
+      }
+    },
+    "contact_point": {
+      "$ref": "#/$defs/ContactPoint"
+    },
+    "runbook_template": {
+      "default": "runbook.md.j2",
+      "title": "Runbook Template",
+      "type": "string"
+    },
+    "escalation": {
+      "default": [
+        "Service owner"
+      ],
+      "description": "Escalation steps after the owner",
+      "items": {
+        "type": "string"
+      },
+      "title": "Escalation",
+      "type": "array"
+    },
+    "pull_request": {
+      "$ref": "#/$defs/PullRequest",
+      "default": {
+        "branch": "operability/onboard",
+        "reviewers": [],
+        "labels": [
+          "operability"
+        ]
+      }
+    },
+    "readiness_weights": {
+      "additionalProperties": {
+        "type": "integer"
+      },
+      "default": {},
+      "title": "Readiness Weights",
+      "type": "object"
+    }
+  },
+  "required": [
+    "name",
+    "backend",
+    "tiers",
+    "burn_rates",
+    "contact_point"
+  ],
+  "title": "FactoryProfile",
+  "type": "object"
+}

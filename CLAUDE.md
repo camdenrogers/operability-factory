@@ -1,0 +1,50 @@
+# CLAUDE.md
+
+Conventions for working in this repo. The spec is [docs/SPEC.md](docs/SPEC.md); key choices are in
+[docs/DECISIONS.md](docs/DECISIONS.md).
+
+## What this is
+
+Operability Factory: a Python pipeline that takes a service repo with no observability and produces the
+changes for one reviewed GitOps PR (OTel instrumentation, OpenSLO SLOs, burn-rate alerts, dashboard,
+runbooks, Terraform). Engine first (`opfactory/`, runs headless); UI later (`ui/`, no business logic).
+
+## Commands
+
+```bash
+python3 -m venv .venv && .venv/bin/pip install -e '.[dev]'
+.venv/bin/python -m opfactory onboard services/bookshelf -v   # second sample, local
+.venv/bin/python -m opfactory onboard services/pcfb -v        # first test service, clones from GitHub
+.venv/bin/python -m opfactory schema                          # regenerate schemas/*.json after model changes
+.venv/bin/pytest -q                                           # all tests (needs terraform on PATH)
+```
+
+Use `python -m opfactory`, not the `opfactory` script: on this Mac the editable install's `.pth` file keeps
+getting the macOS `hidden` flag, and Python 3.13 skips hidden `.pth` files.
+
+Output goes to `workspace/runs/<service>-<env>/` (gitignored): `changes.diff`, `changes/`, `run.json`, `repo/`.
+
+## Rules
+
+- **Generic engine.** No service-specific names in `opfactory/`, `templates/` or `ui/`
+  (`tests/test_generality.py` enforces it). Service facts come from `services/<name>/intake.yaml`,
+  detection, or the profile. `reference/` and `services/` may name services.
+- **New language = new pack** in `opfactory/packs/` (detect → instrument → verify), registered in
+  `packs/__init__.py`. **New backend = new adapter** in `opfactory/adapters/`. **New deploy target = new
+  adapter** in `opfactory/deploy/`. The pipeline must not branch on language, backend or deploy target.
+- **Fail with a message, not a crash.** Stages raise `StageFailed("what's wrong and what to do")`.
+- **Idempotent.** Re-running on the same or an already-onboarded repo gives identical output or no changes.
+  Keep output deterministic (sorted, no timestamps in generated files).
+- **Secrets.** Only in `.env` (gitignored; `KEY: value` or `KEY=value`) and target secret stores. Never print
+  `.env` values, never write them to files. Generated files reference secrets by name. Everything logged goes
+  through `secrets.redact`; the Validate stage scans every changed file; the pre-commit hook
+  (`git config core.hooksPath .githooks`) scans commits.
+- **Validate before proposing.** Every generated artifact passes YAML/schema/OpenSLO checks and
+  `terraform fmt` + `validate` in the Validate stage.
+- **Nothing applies.** The factory never applies Terraform or changes Grafana. CI in the target repo applies
+  after a human merges.
+- Prefer simple, readable code; this code is presented to clients.
+
+## Local machine
+
+Apple Silicon Mac, zsh. No Homebrew (the `/usr/local` copy is x86): install arm64 binaries into `~/.local/bin`.

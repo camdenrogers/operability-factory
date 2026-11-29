@@ -1,0 +1,328 @@
+{
+  "$defs": {
+    "Dependency": {
+      "properties": {
+        "name": {
+          "title": "Name",
+          "type": "string"
+        },
+        "kind": {
+          "enum": [
+            "database",
+            "cache",
+            "queue",
+            "http-api",
+            "other"
+          ],
+          "title": "Kind",
+          "type": "string"
+        },
+        "detected_from": {
+          "title": "Detected From",
+          "type": "string"
+        }
+      },
+      "required": [
+        "name",
+        "kind",
+        "detected_from"
+      ],
+      "title": "Dependency",
+      "type": "object"
+    },
+    "DeployInfo": {
+      "properties": {
+        "target": {
+          "enum": [
+            "helm",
+            "kubernetes",
+            "compose",
+            "none"
+          ],
+          "title": "Target",
+          "type": "string"
+        },
+        "path": {
+          "anyOf": [
+            {
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Path"
+        },
+        "also_found": {
+          "default": [],
+          "items": {
+            "type": "string"
+          },
+          "title": "Also Found",
+          "type": "array"
+        },
+        "ci": {
+          "anyOf": [
+            {
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Ci"
+        }
+      },
+      "required": [
+        "target"
+      ],
+      "title": "DeployInfo",
+      "type": "object"
+    },
+    "Journey": {
+      "properties": {
+        "name": {
+          "title": "Name",
+          "type": "string"
+        },
+        "routes": {
+          "description": "Routes that make up the journey, e.g. 'GET /api/orders/{id}'",
+          "items": {
+            "type": "string"
+          },
+          "title": "Routes",
+          "type": "array"
+        },
+        "slis": {
+          "default": [
+            "availability",
+            "latency"
+          ],
+          "items": {
+            "enum": [
+              "availability",
+              "latency"
+            ],
+            "type": "string"
+          },
+          "title": "Slis",
+          "type": "array"
+        },
+        "availability_target": {
+          "anyOf": [
+            {
+              "exclusiveMaximum": 1,
+              "exclusiveMinimum": 0,
+              "type": "number"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "description": "Overrides the tier default",
+          "title": "Availability Target"
+        },
+        "latency_threshold_seconds": {
+          "anyOf": [
+            {
+              "exclusiveMinimum": 0,
+              "type": "number"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Latency Threshold Seconds"
+        },
+        "latency_target": {
+          "anyOf": [
+            {
+              "exclusiveMaximum": 1,
+              "exclusiveMinimum": 0,
+              "type": "number"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Latency Target"
+        },
+        "probe": {
+          "default": [],
+          "description": "Requests a load generator can send to exercise the journey",
+          "items": {
+            "type": "string"
+          },
+          "title": "Probe",
+          "type": "array"
+        }
+      },
+      "required": [
+        "name",
+        "routes"
+      ],
+      "title": "Journey",
+      "type": "object"
+    },
+    "Runtime": {
+      "properties": {
+        "language": {
+          "title": "Language",
+          "type": "string"
+        },
+        "language_version": {
+          "anyOf": [
+            {
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Language Version"
+        },
+        "framework": {
+          "anyOf": [
+            {
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Framework"
+        },
+        "server": {
+          "anyOf": [
+            {
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Server"
+        },
+        "entry_point": {
+          "anyOf": [
+            {
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Entry Point"
+        },
+        "source_dir": {
+          "default": ".",
+          "title": "Source Dir",
+          "type": "string"
+        }
+      },
+      "required": [
+        "language"
+      ],
+      "title": "Runtime",
+      "type": "object"
+    }
+  },
+  "additionalProperties": false,
+  "properties": {
+    "name": {
+      "title": "Name",
+      "type": "string"
+    },
+    "repo": {
+      "title": "Repo",
+      "type": "string"
+    },
+    "owner": {
+      "title": "Owner",
+      "type": "string"
+    },
+    "tier": {
+      "title": "Tier",
+      "type": "string"
+    },
+    "environment": {
+      "title": "Environment",
+      "type": "string"
+    },
+    "description": {
+      "anyOf": [
+        {
+          "type": "string"
+        },
+        {
+          "type": "null"
+        }
+      ],
+      "default": null,
+      "title": "Description"
+    },
+    "runtime": {
+      "$ref": "#/$defs/Runtime"
+    },
+    "deploy": {
+      "$ref": "#/$defs/DeployInfo"
+    },
+    "routes": {
+      "default": [],
+      "description": "Routes found in the code",
+      "items": {
+        "type": "string"
+      },
+      "title": "Routes",
+      "type": "array"
+    },
+    "health_endpoint": {
+      "anyOf": [
+        {
+          "type": "string"
+        },
+        {
+          "type": "null"
+        }
+      ],
+      "default": null,
+      "title": "Health Endpoint"
+    },
+    "dependencies": {
+      "default": [],
+      "items": {
+        "$ref": "#/$defs/Dependency"
+      },
+      "title": "Dependencies",
+      "type": "array"
+    },
+    "journeys": {
+      "default": [],
+      "items": {
+        "$ref": "#/$defs/Journey"
+      },
+      "title": "Journeys",
+      "type": "array"
+    }
+  },
+  "required": [
+    "name",
+    "repo",
+    "owner",
+    "tier",
+    "environment",
+    "runtime",
+    "deploy"
+  ],
+  "title": "ServiceManifest",
+  "type": "object"
+}

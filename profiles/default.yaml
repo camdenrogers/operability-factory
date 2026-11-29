@@ -1,0 +1,78 @@
+# Factory profile: defaults for one client or engagement. Services override per journey in their intake.
+# ${VAR} placeholders are filled from the environment or .env, and may only name non-secret settings.
+name: default
+
+backend:
+  type: grafana            # grafana | dynatrace | gcp (only grafana is implemented)
+  grafana:
+    url: ${GRAFANA_URL}
+    prometheus_datasource_uid: grafanacloud-prom
+    otlp_endpoint: ${GRAFANA_OTLP_ENDPOINT}
+    otlp_instance_id: ${GRAFANA_OTLP_INSTANCE_ID}
+
+naming:
+  folder: "{service} ({environment})"
+  secret_otlp_headers: otel-exporter-otlp-headers   # secret the deploy config reads the OTLP auth header from
+
+slo_window: 28d
+
+# Targets by criticality tier. Latency thresholds must be histogram bucket boundaries
+# (0.005 0.01 0.025 0.05 0.075 0.1 0.25 0.5 0.75 1 2.5 5 7.5 10 seconds for the Python pack).
+tiers:
+  tier-1:
+    availability: 0.999
+    latency: {threshold_seconds: 0.25, target: 0.99}
+  tier-2:
+    availability: 0.995
+    latency: {threshold_seconds: 0.5, target: 0.95}
+  tier-3:
+    availability: 0.99
+    latency: {threshold_seconds: 1.0, target: 0.95}   # 0.9 can't support a 14.4x burn alert
+
+# Multi-window, multi-burn-rate alerts (Google SRE workbook). Rejected at load time if a factor
+# could never fire for some tier's target.
+burn_rates:
+  - name: fast-burn
+    factor: 14.4
+    long_window: 1h
+    short_window: 5m
+    for_duration: 2m
+    severity: page
+  - name: slow-burn
+    factor: 6
+    long_window: 6h
+    short_window: 30m
+    for_duration: 15m
+    severity: page
+
+heartbeat:
+  enabled: true
+  absent_for: 10m
+
+contact_point:
+  type: email
+  address_secret: alert-email        # name of the secret holding the address; CI reads it at apply time
+
+runbook_template: runbook.md.j2
+escalation:
+  - "Platform on-call, if the cause is infrastructure (nodes, cluster, network)"
+
+pull_request:
+  branch: operability/onboard
+  reviewers: []
+  labels: [operability]
+
+readiness_weights:
+  traces_exported: 10
+  metrics_exported: 10
+  logs_exported: 5
+  slo_per_journey: 15
+  burn_rate_alerts: 10
+  alert_runbooks: 10
+  dashboard: 10
+  heartbeat_alert: 5
+  owner_recorded: 5
+  health_endpoint: 5
+  ci_cd: 5
+  alerting_proven: 5
+  contact_point: 5
