@@ -34,7 +34,8 @@ Test agent logic offline with the `ScriptedLLM` in `tests/test_agent.py`, not wi
 Use `python -m opfactory`, not the `opfactory` script: on this Mac the editable install's `.pth` file keeps
 getting the macOS `hidden` flag, and Python 3.13 skips hidden `.pth` files.
 
-Output goes to `workspace/runs/<service>-<env>/` (gitignored): `changes.diff`, `changes/`, `run.json`, `repo/`.
+Output goes to the workspace, `~/Library/Caches/opfactory/runs/<service>-<env>/` on macOS (set
+`OPFACTORY_WORKSPACE` to move it; never a synced folder): `changes.diff`, `changes/`, `run.json`, `repo/`.
 
 ## Rules
 

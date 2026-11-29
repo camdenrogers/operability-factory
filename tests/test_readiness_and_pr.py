@@ -75,3 +75,14 @@ def test_pr_refuses_a_failed_run(profile, local_intake, tmp_path):
     run_pipeline(profile, intake, out_dir=tmp_path / "out")
     with pytest.raises(PRError, match="last run failed at Instrument"):
         open_pr(profile, intake, tmp_path / "out")
+
+
+@needs_terraform
+def test_pr_pushes_only_the_files_the_run_recorded(profile, bookshelf_intake, tmp_path):
+    from opfactory.pr import _changed_files
+    run_pipeline(profile, bookshelf_intake, out_dir=tmp_path / "out")
+    # e.g. a conflicted copy created by a synced folder (iCloud names them "file 2.ext")
+    (tmp_path / "out" / "changes" / "operability" / "terraform" / "versions 2.tf").write_text("terraform {}")
+    files = _changed_files(tmp_path / "out", _load_run(tmp_path / "out"))
+    assert "operability/terraform/versions 2.tf" not in files
+    assert "operability/terraform/versions.tf" in files

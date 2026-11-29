@@ -22,7 +22,7 @@ cp .env.example .env    # fill in; never commit
 .venv/bin/python -m opfactory pr services/svc --dry-run                     # preview, then drop --dry-run to open the PR
 ```
 
-Look at `workspace/runs/bookshelf-test/changes.diff`. Nothing is applied anywhere: the factory proposes,
+Look at `~/Library/Caches/opfactory/runs/bookshelf-test/changes.diff` (macOS; the CLI prints the path). Nothing is applied anywhere: the factory proposes,
 a human reviews and merges, and the target repo's CI applies.
 
 ## Layout
