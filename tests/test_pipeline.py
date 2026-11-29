@@ -1,5 +1,6 @@
 """End-to-end: run the whole pipeline on both sample services, and on repos it must refuse cleanly."""
 import json
+import pathlib
 import shutil
 
 import pytest
@@ -108,6 +109,20 @@ def test_running_on_already_onboarded_repo_changes_nothing(profile, local_intake
     second = run_pipeline(profile, intake, out_dir=tmp_path / "second")
     assert all(s == "done" for s in statuses(second).values())
     assert second.changes == {}, sorted(second.changes)
+
+
+@needs_terraform
+def test_pr_description_renders_for_an_update_run(profile, local_intake, tmp_path):
+    from opfactory.pr import _load_run, render_description
+    intake = local_intake(ROOT / "examples" / "bookshelf", name="bookshelf")
+    merge(run_pipeline(profile, intake, out_dir=tmp_path / "first"), intake)
+    # Drift: someone removes the OpenTelemetry packages (the app's own dependencies stay).
+    original = (ROOT / "examples" / "bookshelf" / "requirements.txt").read_text()
+    (pathlib.Path(intake.repo.path) / "requirements.txt").write_text(original)
+    second = run_pipeline(profile, intake, out_dir=tmp_path / "second")
+    assert set(second.changes) == {"requirements.txt"}  # only the drift is repaired
+    body = render_description(profile, intake, tmp_path / "second", _load_run(tmp_path / "second"))
+    assert "multi-window burn-rate alerts" in body
 
 
 @needs_terraform

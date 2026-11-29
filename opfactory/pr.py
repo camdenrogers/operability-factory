@@ -106,7 +106,8 @@ def push_and_open(*, slug: str, base: str, branch: str, files: dict[str, str], w
 
 
 def render_description(profile: FactoryProfile, intake: ServiceIntake, run_dir: Path, run: dict) -> str:
-    changes = run_dir / "changes" / "operability"
+    # The full onboarded copy, not just changed files: an update run may change only one or two files.
+    changes = run_dir / "repo" / "operability"
     alerts = yaml.safe_load((changes / "alerts.yaml").read_text())["alerts"]
     slos = [yaml.safe_load(p.read_text()) for p in sorted((changes / "openslo").glob("*.yaml"))]
     manifest = yaml.safe_load((changes / "service.yaml").read_text())
