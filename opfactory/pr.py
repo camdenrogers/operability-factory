@@ -73,8 +73,8 @@ def open_pr(profile: FactoryProfile, intake: ServiceIntake, run_dir: Path) -> PR
     body = render_description(profile, intake, run_dir, run)
     (clone.parent / f"{intake.name}-body.md").write_text(body)
     body_file = str(clone.parent / f"{intake.name}-body.md")
-    existing = json.loads(_run(["gh", "pr", "list", "--repo", slug, "--head", branch, "--state", "open",
-                                "--json", "url,number"]))
+    existing = _gh_json(["gh", "pr", "list", "--repo", slug, "--head", branch, "--state", "open",
+                         "--json", "url,number"])
     title = f"Operability: onboard {intake.name} ({intake.environment})"
     if existing:
         _run(["gh", "pr", "edit", str(existing[0]["number"]), "--repo", slug, "--title", title, "--body-file", body_file])
@@ -151,10 +151,16 @@ def _changed_files(run_dir: Path) -> dict[str, str]:
 
 
 def _ensure_label(slug: str, label: str) -> None:
-    existing = json.loads(_run(["gh", "label", "list", "--repo", slug, "--search", label, "--json", "name"]))
+    existing = _gh_json(["gh", "label", "list", "--repo", slug, "--search", label, "--json", "name"])
     if not any(e["name"] == label for e in existing):
         _run(["gh", "label", "create", label, "--repo", slug, "--color", "0E8A16",
               "--description", "Changes proposed by Operability Factory"])
+
+
+def _gh_json(cmd: list[str]) -> list:
+    """gh prints nothing (not []) when a search matches nothing."""
+    out = _run(cmd).strip()
+    return json.loads(out) if out else []
 
 
 def _run(cmd: list[str], cwd: Path | None = None) -> str:
