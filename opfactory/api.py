@@ -6,6 +6,7 @@ file write happens here or deeper in the engine. Each function is safe to call r
 from __future__ import annotations
 
 import json
+import math
 import re
 import subprocess
 from dataclasses import dataclass
@@ -356,11 +357,12 @@ def slo_status(name: str, profile: FactoryProfile) -> list[SloStatus]:
         query = f"sum(increase({good}[{s.window}])) / sum(increase({total}[{s.window}]))"
         try:
             result = client.query(query) if client else []
-            if result:
-                status.sli = float(result[0]["value"][1])
-                status.budget_remaining = 1 - (1 - status.sli) / (1 - s.target)
+            value = float(result[0]["value"][1]) if result else math.nan
+            if math.isnan(value):  # no series, or 0/0: counters exist but haven't grown within the window
+                status.note = "not enough traffic in the window yet"
             else:
-                status.note = "no traffic recorded yet"
+                status.sli = value
+                status.budget_remaining = 1 - (1 - value) / (1 - s.target)
         except (GrafanaError, ValueError, KeyError) as exc:
             status.note = str(exc)
         out.append(status)
