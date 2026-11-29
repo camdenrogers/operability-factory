@@ -43,5 +43,5 @@ a human reviews and merges, and the target repo's CI applies.
 
 Milestones 1 (reference design), 2 (templates + deterministic engine), 3 (agent: intake drafting,
 render-verified Helm edits, cited runbook notes) and 4 (readiness score, `opfactory pr`, generated CI,
-factory CI) and 5 (UI) are done, plus a central OpenTelemetry collector on Cloud Run in the factory's own
-GCP project. Next: fault injection and the end-to-end demo (6).
+factory CI), 5 (UI), plus a central OpenTelemetry collector on Cloud Run in the factory's own
+GCP project, and 6 (fault injection, load generator, verify; see [docs/DEMO.md](docs/DEMO.md)).

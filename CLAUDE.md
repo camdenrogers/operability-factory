@@ -22,6 +22,8 @@ python3 -m venv .venv && .venv/bin/pip install -e '.[dev]'
 .venv/bin/python -m opfactory pr services/<svc>                # open/update the PR (the human approval step)
 .venv/bin/python -m opfactory platform deploy-collector --dry-run   # admin: central collector bundle
 .venv/bin/python -m opfactory platform status                  # admin: collector mode, PR, telemetry
+.venv/bin/python -m opfactory verify services/<svc>            # after deploy: telemetry arriving? alert fired?
+.venv/bin/python -m opfactory demo traffic|fault|alerts services/<svc>   # demo tooling (docs/DEMO.md)
 .venv/bin/python -m opfactory schema                          # regenerate schemas/*.json after model changes
 .venv/bin/pytest -q                                           # offline tests (needs terraform and helm on PATH)
 .venv/bin/pytest -q -m live                                   # live Claude API tests: costs money, ask first
