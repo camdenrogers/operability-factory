@@ -1,0 +1,65 @@
+# Reference manifest for the first test service, written by hand from reading the repo.
+# The factory's Manifest stage must be able to produce this (or better) on its own.
+name: pcfb-backend
+repo: https://github.com/camdenrogers/pcfb
+owner: camdenrogers            # no CODEOWNERS in the repo; from intake
+tier: tier-2
+description: FastAPI API that serves college-football power ratings and neutral-site spread predictions.
+
+runtime:
+  language: python
+  language_version: "3.12"     # backend/Dockerfile: FROM python:3.12-slim
+  framework: fastapi            # backend/requirements.txt
+  server: uvicorn
+  entry_point: app.main:app     # backend/Dockerfile CMD
+  source_dir: backend
+  extra_processes:
+    - name: pcfb-refresh        # Helm CronJob runs `python -m app.cli refresh` daily
+      command: [python, -m, app.cli, refresh]
+      kind: batch
+
+deploy:
+  target: kubernetes
+  packaging: helm               # deploy/charts/pcfb
+  delivery: argocd              # deploy/argocd/apps/pcfb-{test,prod}.yaml track env/* branches
+  environments: [test, prod]
+  secrets: external-secrets/gcp-secret-manager   # templates/externalsecret.yaml
+  egress_to_internet: true      # NetworkPolicy blocks only the metadata server
+  health_endpoint: /api/health  # probes; excluded from SLIs
+
+dependencies:
+  - name: postgres
+    kind: database
+    detected_from: backend/requirements.txt (sqlalchemy, psycopg); docker-compose.yml
+    hosted_by: Neon (cloud), docker-compose (local)
+  - name: collegefootballdata.com
+    kind: http-api
+    detected_from: backend/app/cfbd_client.py (httpx)
+    notes: used by the refresh job only, not by request paths
+
+journeys:
+  - name: Get a matchup prediction
+    route: GET /api/predict
+    slis:
+      - kind: availability   # 5xx are bad; 4xx (bad team ids) are the caller's error
+        target: 0.995
+      - kind: latency
+        threshold_seconds: 0.5
+        target: 0.95
+    probe:                   # how the load generator exercises it
+      - GET /api/teams       # pick two ids
+      - GET /api/predict?team_a={id}&team_b={id}
+  - name: Browse power ratings
+    route: GET /api/(rankings|teams|model)
+    slis:
+      - kind: availability
+        target: 0.995
+    probe:
+      - GET /api/rankings?limit=25
+  - name: Data stays fresh
+    route: null              # batch job, no request path
+    slis: []                 # not measurable with zero-code instrumentation
+    measurable: false
+    recommendation: >-
+      Emit a gauge with the active model's age (or a counter of successful refreshes) from
+      the refresh job, then add a freshness SLO (model age < 26 h).

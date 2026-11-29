@@ -1,0 +1,97 @@
+# Vendor-neutral SLO definitions (OpenSLO v1). The grafana adapter compiles these to
+# grafana_slo resources; dynatrace and gcp adapters would compile the same documents.
+apiVersion: openslo/v1
+kind: SLO
+metadata:
+  name: pcfb-backend-predict-availability
+  displayName: "Get a matchup prediction: availability"
+  labels: {service: pcfb-backend, environment: test, tier: tier-2}
+spec:
+  service: pcfb-backend
+  description: Share of /api/predict requests that don't fail with a 5xx.
+  budgetingMethod: Occurrences
+  timeWindow:
+    - duration: 28d
+      isRolling: true
+  objectives:
+    - target: 0.995
+  indicator:
+    metadata:
+      name: pcfb-backend-predict-availability
+    spec:
+      ratioMetric:
+        counter: true
+        good:
+          metricSource:
+            type: Prometheus
+            spec:
+              query: http_server_request_duration_seconds_count{job="pcfb-backend",deployment_environment_name="test",http_route="/api/predict",http_response_status_code!~"5.."}
+        total:
+          metricSource:
+            type: Prometheus
+            spec:
+              query: http_server_request_duration_seconds_count{job="pcfb-backend",deployment_environment_name="test",http_route="/api/predict"}
+---
+apiVersion: openslo/v1
+kind: SLO
+metadata:
+  name: pcfb-backend-predict-latency
+  displayName: "Get a matchup prediction: latency"
+  labels: {service: pcfb-backend, environment: test, tier: tier-2}
+spec:
+  service: pcfb-backend
+  description: Share of /api/predict requests served in under 500 ms.
+  budgetingMethod: Occurrences
+  timeWindow:
+    - duration: 28d
+      isRolling: true
+  objectives:
+    - target: 0.95
+  indicator:
+    metadata:
+      name: pcfb-backend-predict-latency
+    spec:
+      ratioMetric:
+        counter: true
+        good:
+          metricSource:
+            type: Prometheus
+            spec:
+              query: http_server_request_duration_seconds_bucket{job="pcfb-backend",deployment_environment_name="test",http_route="/api/predict",le="0.5"}
+        total:
+          metricSource:
+            type: Prometheus
+            spec:
+              query: http_server_request_duration_seconds_count{job="pcfb-backend",deployment_environment_name="test",http_route="/api/predict"}
+---
+apiVersion: openslo/v1
+kind: SLO
+metadata:
+  name: pcfb-backend-browse-availability
+  displayName: "Browse power ratings: availability"
+  labels: {service: pcfb-backend, environment: test, tier: tier-2}
+spec:
+  service: pcfb-backend
+  description: Share of ratings/teams/model requests that don't fail with a 5xx.
+  budgetingMethod: Occurrences
+  timeWindow:
+    - duration: 28d
+      isRolling: true
+  objectives:
+    - target: 0.995
+  indicator:
+    metadata:
+      name: pcfb-backend-browse-availability
+    spec:
+      ratioMetric:
+        counter: true
+        good:
+          metricSource:
+            type: Prometheus
+            spec:
+              query: http_server_request_duration_seconds_count{job="pcfb-backend",deployment_environment_name="test",http_route=~"/api/(rankings|teams|model)",http_response_status_code!~"5.."}
+        total:
+          metricSource:
+            type: Prometheus
+            spec:
+              query: http_server_request_duration_seconds_count{job="pcfb-backend",deployment_environment_name="test",http_route=~"/api/(rankings|teams|model)"}

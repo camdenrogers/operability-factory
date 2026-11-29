@@ -1,0 +1,4 @@
+#!/bin/sh
+# Blocks commits that contain a secret from .env or anything shaped like a token.
+# Enabled with: git config core.hooksPath .githooks
+exec python3 "$(git rev-parse --show-toplevel)/scripts/check_secrets.py" --staged
