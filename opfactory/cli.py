@@ -7,6 +7,10 @@
   opfactory platform deploy-collector    admin: open a PR that deploys the central OpenTelemetry collector
   opfactory platform link-collector --endpoint URL   admin: use a collector the platform team already runs
   opfactory platform status              admin: collector mode, deploy PR, and whether its telemetry arrives
+  opfactory verify services/<name>       after deploy: telemetry arriving? an alert fired? (verified readiness)
+  opfactory demo traffic services/<name> [--minutes 30 --rps 1]      journey traffic against the service's url
+  opfactory demo fault services/<name> start|stop|status [--error-rate 0.5 --latency-ms 0 --minutes 10]
+  opfactory demo alerts services/<name>  the service's alert rules and their live state
   opfactory schema                       write JSON Schemas for profile, intake and manifest to schemas/
 
 Agent steps (intake drafting, Helm edits, runbook notes) use Claude when ANTHROPIC_API_KEY is set and the
@@ -65,6 +69,27 @@ def main(argv: list[str] | None = None) -> int:
         if name == "link-collector":
             a.add_argument("--endpoint", required=True, help="OTLP/HTTP endpoint, e.g. http://otel.observability.svc:4318")
 
+    ver = sub.add_parser("verify", help="check telemetry and alerting for a deployed service")
+    ver.add_argument("service")
+    ver.add_argument("--profile", default=str(ROOT / "profiles" / "default.yaml"))
+
+    demo = sub.add_parser("demo", help="demo tooling: traffic, fault switch, alert states")
+    dsub = demo.add_subparsers(dest="action", required=True)
+    tr = dsub.add_parser("traffic", help="send journey traffic to the service's url")
+    tr.add_argument("service")
+    tr.add_argument("--minutes", type=float, default=30)
+    tr.add_argument("--rps", type=float, default=1.0)
+    fa = dsub.add_parser("fault", help="start, stop or show the service's injected fault")
+    fa.add_argument("service")
+    fa.add_argument("switch", choices=["start", "stop", "status"])
+    fa.add_argument("--error-rate", type=float, default=0.5)
+    fa.add_argument("--latency-ms", type=int, default=0)
+    fa.add_argument("--minutes", type=float, default=10)
+    al = dsub.add_parser("alerts", help="the service's alert rules and their live state")
+    al.add_argument("service")
+    for p in (fa, al):
+        p.add_argument("--profile", default=str(ROOT / "profiles" / "default.yaml"))
+
     sub.add_parser("schema", help="write JSON Schemas to schemas/")
 
     args = parser.parse_args(argv)
@@ -76,6 +101,8 @@ def main(argv: list[str] | None = None) -> int:
         return _pr(args)
     if args.command == "platform":
         return _platform(args)
+    if args.command in ("verify", "demo"):
+        return _demo(args)
     return _onboard(args)
 
 
@@ -260,6 +287,39 @@ def _platform(args) -> int:
     steps = "\n".join(f"  - {s}" for s in bundle.admin_steps) or "  nothing: the bootstrap already stored the secrets"
     print("\nBefore merging:\n" + steps)
     return 0
+
+
+def _demo(args) -> int:
+    from .demo import DemoError, alert_states, fault, run_traffic
+    from .grafana_api import GrafanaError
+    from .pipeline import default_out_dir
+    from .verify import verify
+
+    path = Path(args.service)
+    intake = ServiceIntake.load(path / "intake.yaml" if path.is_dir() else path)
+    try:
+        if args.command == "verify":
+            result = verify(FactoryProfile.load(args.profile), intake, default_out_dir(intake))
+            for name, check in result.items():
+                if name != "checked_at":
+                    print(f"  {'✓' if check['ok'] else '✗'} {name:9} {check['evidence']}")
+            return 0
+        if args.action == "traffic":
+            print(f"Sending journey traffic to {intake.url} for {args.minutes:g} min at ~{args.rps:g} req/s", flush=True)
+            run_traffic(intake, args.minutes, args.rps, log=lambda line: print(line, flush=True))
+            return 0
+        profile = FactoryProfile.load(args.profile)
+        if args.action == "fault":
+            state = fault(intake, profile, args.switch, error_rate=args.error_rate, latency_ms=args.latency_ms,
+                          minutes=args.minutes)
+            print(json.dumps(state))
+            return 0
+        for a in alert_states(intake, profile):
+            print(f"  {a['state']:9} {a['name']}")
+        return 0
+    except (DemoError, GrafanaError) as exc:
+        print(f"error: {exc}", file=sys.stderr)
+        return 1
 
 
 def _schema() -> int:

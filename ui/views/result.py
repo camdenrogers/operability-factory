@@ -53,7 +53,93 @@ with st.container(border=True):
             st.markdown(f"- {line}")
 
 st.subheader("Prove it")
-with st.container(border=True):
-    st.button("Trigger fault", icon=":material/bolt:", disabled=True)
-    st.caption("Flips the service's fault-injection flag (added latency and errors) so you can watch the burn-rate "
-               "alert fire live. Built in milestone 6.")
+st.caption("Send steady traffic, inject a fault, and watch a burn-rate alert fire. The fault switch only works in "
+           "the test environment, and only with the platform ingest key.")
+intake = api.load_intake(service)
+if not intake.url:
+    st.info("Add the environment's `url` to the intake to send traffic and switch faults.")
+    st.stop()
+
+traffic_col, fault_col = st.columns(2)
+with traffic_col, st.container(border=True):
+    st.markdown("##### :material/trending_up: Traffic")
+    st.caption(f"Replays the journeys' probe requests against {intake.url}.")
+    minutes = st.number_input("Minutes", 5, 240, 60, step=5)
+    rps = st.number_input("Requests per second", 0.2, 5.0, 1.0, step=0.2)
+    start, stop = st.columns(2)
+    if start.button("Start traffic", type="primary", icon=":material/play_arrow:"):
+        api.start_traffic(service, minutes, rps)
+    if stop.button("Stop traffic", icon=":material/stop:"):
+        api.stop_traffic(service)
+
+    @st.fragment(run_every=10)
+    def traffic_status():
+        s = api.traffic_status(service)
+        badge = ":green-badge[Running]" if s["running"] else ":gray-badge[Stopped]"
+        st.markdown(f"{badge} {s.get('last') or ''}")
+    traffic_status()
+
+with fault_col, st.container(border=True):
+    st.markdown("##### :material/bolt: Fault")
+    st.caption("Makes a share of requests fail (503) and/or adds latency, inside the instrumented app.")
+    error_rate = st.slider("Error rate", 0.0, 1.0, 0.5, 0.05)
+    latency = st.number_input("Added latency (ms)", 0, 5000, 0, step=100)
+    fault_minutes = st.number_input("Fault lasts (minutes)", 1, 60, 15)
+    trigger, stop_fault = st.columns(2)
+    try:
+        if trigger.button("Trigger fault", type="primary", icon=":material/bolt:"):
+            api.fault(service, profile, "start", error_rate=error_rate, latency_ms=latency, minutes=fault_minutes)
+        if stop_fault.button("Stop fault", icon=":material/healing:"):
+            api.fault(service, profile, "stop")
+    except Exception as exc:
+        st.error(str(exc))
+
+    @st.fragment(run_every=10)
+    def fault_status():
+        try:
+            f = api.fault(service, profile, "status")
+            if f["active"]:
+                st.markdown(f":red-badge[Active] {f['error_rate']:.0%} errors, +{f['latency_ms']} ms, "
+                            f"{f['seconds_left'] // 60} min left")
+            else:
+                st.markdown(f":gray-badge[Off] environment `{f['environment']}`")
+        except Exception as exc:
+            st.caption(f"Fault switch unavailable: {exc}")
+    fault_status()
+
+st.subheader("Alerts")
+
+
+@st.fragment(run_every=15)
+def alert_board():
+    try:
+        rules = api.alerts(service, profile)
+    except Exception as exc:
+        st.caption(f"Can't read alerts: {exc}")
+        return
+    badge = {"firing": ":red-badge[Firing]", "pending": ":orange-badge[Pending]", "inactive": ":green-badge[OK]"}
+    st.markdown(shared.md_table([{"alert": r["name"], "state": badge.get(r["state"], r["state"]),
+                                  "severity": r["severity"] or "", "since": (r["since"] or "")[:19]} for r in rules]))
+    st.caption("Refreshes every 15 s. A fast-burn alert needs a few minutes of errors, then holds for 2 minutes "
+               "before firing.")
+
+
+alert_board()
+
+st.subheader("Verified readiness")
+ready = api.readiness(service, profile)
+if st.button("Verify now", icon=":material/verified:", help="Checks metrics, traces, logs and alert history"):
+    with st.spinner("Checking the backend…"):
+        try:
+            api.verify(service, profile)
+            ready = api.readiness(service, profile)
+        except Exception as exc:
+            st.error(str(exc))
+if ready:
+    a, b, c = st.columns(3)
+    a.metric("Before", ready["before"]["score"])
+    b.metric("Now (verified)", ready["after"]["verified_score"], delta=ready["after"]["verified_score"] - ready["before"]["score"])
+    c.metric("Projected", ready["after"]["score"])
+    with st.expander("Checklist"):
+        st.markdown(shared.md_table([{"check": c_["name"], "state": shared.CHECK[c_["state"]], "evidence": c_["evidence"]}
+                                     for c_ in ready["after"]["checks"]]))

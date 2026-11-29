@@ -23,6 +23,10 @@ class Grafana:
         self._token = token or get_setting("GRAFANA_SA_TOKEN")
         self.timeout = timeout
 
+    def get(self, path: str) -> dict:
+        """GET a Grafana API path (JSON)."""
+        return self._get(path)
+
     def _get(self, path: str) -> dict:
         if not self._token:
             raise GrafanaError("GRAFANA_SA_TOKEN is not set (environment or .env)")

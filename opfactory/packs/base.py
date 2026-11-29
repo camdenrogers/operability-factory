@@ -56,7 +56,8 @@ class LanguagePack(ABC):
     def detect(self, repo: Repo, component: Component) -> Detection: ...
 
     @abstractmethod
-    def instrument(self, repo: Repo, component: Component, detection: Detection) -> InstrumentPlan: ...
+    def instrument(self, repo: Repo, component: Component, detection: Detection, faults=None) -> InstrumentPlan:
+        """Edits that add telemetry. `faults` (intake FaultSettings, or None) asks for the demo fault hook too."""
 
     @abstractmethod
     def verify(self, repo: Repo, component: Component) -> list[str]:

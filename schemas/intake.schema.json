@@ -70,6 +70,34 @@
       "title": "DeploySettings",
       "type": "object"
     },
+    "FaultSettings": {
+      "description": "Fault injection for demos: a hook the language pack adds, active only in these environments and\nswitched on by a request carrying the platform ingest key.",
+      "properties": {
+        "enabled": {
+          "default": true,
+          "title": "Enabled",
+          "type": "boolean"
+        },
+        "path": {
+          "default": "/__opfactory/faults",
+          "description": "Control path, as the service receives it",
+          "title": "Path",
+          "type": "string"
+        },
+        "environments": {
+          "default": [
+            "test"
+          ],
+          "items": {
+            "type": "string"
+          },
+          "title": "Environments",
+          "type": "array"
+        }
+      },
+      "title": "FaultSettings",
+      "type": "object"
+    },
     "GcpWorkloadIdentity": {
       "description": "CI authenticates to GCP with workload identity federation; secrets come from Secret Manager.",
       "properties": {
@@ -310,6 +338,29 @@
       "default": "test",
       "title": "Environment",
       "type": "string"
+    },
+    "url": {
+      "anyOf": [
+        {
+          "type": "string"
+        },
+        {
+          "type": "null"
+        }
+      ],
+      "default": null,
+      "description": "Base URL of this environment (load generator, fault control)",
+      "title": "Url"
+    },
+    "faults": {
+      "$ref": "#/$defs/FaultSettings",
+      "default": {
+        "enabled": true,
+        "path": "/__opfactory/faults",
+        "environments": [
+          "test"
+        ]
+      }
     },
     "deploy": {
       "$ref": "#/$defs/DeploySettings",

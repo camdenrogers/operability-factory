@@ -74,6 +74,14 @@ class DeploySettings(BaseModel):
     path: str | None = Field(default=None, description="Chart or manifest directory, if detection should be skipped")
 
 
+class FaultSettings(BaseModel):
+    """Fault injection for demos: a hook the language pack adds, active only in these environments and
+    switched on by a request carrying the platform ingest key."""
+    enabled: bool = True
+    path: str = Field(default="/__opfactory/faults", description="Control path, as the service receives it")
+    environments: list[str] = ["test"]
+
+
 class GcpWorkloadIdentity(BaseModel):
     """CI authenticates to GCP with workload identity federation; secrets come from Secret Manager."""
     workload_identity_provider: str
@@ -109,6 +117,8 @@ class ServiceIntake(YamlModel):
     owner_handles: list[str] = Field(default=[], description="GitHub users/teams (e.g. @org/team) for CODEOWNERS")
     criticality: str = Field(description="A tier name from the factory profile, e.g. tier-2")
     environment: str = "test"
+    url: str | None = Field(default=None, description="Base URL of this environment (load generator, fault control)")
+    faults: FaultSettings = FaultSettings()
     deploy: DeploySettings = DeploySettings()
     journeys: list[Journey] = []
     terraform_backend: TerraformBackend | None = None

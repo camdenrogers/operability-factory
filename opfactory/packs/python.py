@@ -21,6 +21,8 @@ from .base import Detection, FileEdit, InstrumentPlan, LanguagePack, PackError
 SDK_VERSION = "1.45.2"
 CONTRIB_VERSION = "0.66b2"
 WRAPPER = "opentelemetry-instrument"
+FAULTS_MODULE = "opfactory_faults"
+FAULTS_ENTRY = f"{FAULTS_MODULE}:app"
 HEADER = "# OpenTelemetry (added by opfactory; zero-code instrumentation)"
 
 # Library in requirements -> instrumentation package suffix.
@@ -76,6 +78,9 @@ class PythonPack(LanguagePack):
             # module:attribute, e.g. app.main:app (not a bind address like 0.0.0.0:8080)
             d.entry_point = next((t for t in cmd if re.fullmatch(r"[A-Za-z_][\w.]*:[A-Za-z_][\w.()]*", t)), None) or \
                 next((t for t in cmd if t.endswith(".py")), None)
+            if d.entry_point == FAULTS_ENTRY:  # onboarded before: the real app is named in the Dockerfile
+                m = re.search(r"OPFACTORY_APP=(\S+)", repo.read(self._dockerfile(component)) or "")
+                d.entry_point = m.group(1) if m else d.entry_point
             d.notes.append(f"Start command from Dockerfile: {' '.join(cmd)}")
             d.warnings += self._server_warnings(cmd)
         elif d.framework:
@@ -212,7 +217,7 @@ class PythonPack(LanguagePack):
 
     # --- instrument -----------------------------------------------------------------------
 
-    def instrument(self, repo: Repo, component: Component, detection: Detection) -> InstrumentPlan:
+    def instrument(self, repo: Repo, component: Component, detection: Detection, faults=None) -> InstrumentPlan:
         base = "" if component.path == "." else component.path + "/"
         req_path = base + "requirements.txt"
         if not repo.exists(req_path):
@@ -235,10 +240,28 @@ class PythonPack(LanguagePack):
 
         new_docker = _wrap_start(docker_text)
         if new_docker is not None:
-            edits.append(FileEdit(dockerfile, new_docker, f"start the app under {WRAPPER}"))
             notes.append(f"{dockerfile}: wrap the start command with {WRAPPER}")
         else:
             notes.append(f"{dockerfile}: start command already wrapped")
+        docker_out = new_docker or docker_text
+        warnings = list(detection.warnings)
+
+        if faults is not None and faults.enabled:
+            from .. import TEMPLATES
+            module_text = (TEMPLATES / "packs" / "python" / f"{FAULTS_MODULE}.py").read_text()
+            entry = detection.entry_point if detection.entry_point and ":" in (detection.entry_point or "") else None
+            with_faults = _add_fault_hook(docker_out, entry, faults) if entry or FAULTS_ENTRY in docker_out else None
+            if entry is None and FAULTS_ENTRY not in docker_out:
+                warnings.append("Fault injection not added: the start command doesn't name the app as module:attribute.")
+            else:
+                edits.append(FileEdit(base + f"{FAULTS_MODULE}.py", module_text, "fault injection hook for demos"))
+                if with_faults is not None:
+                    docker_out = with_faults
+                notes.append(f"Fault injection hook: active only in {', '.join(faults.environments)}; switched by "
+                             f"{faults.path} with the platform ingest key")
+        if docker_out != docker_text:
+            edits.append(FileEdit(dockerfile, docker_out, "start the app under OpenTelemetry"
+                                  + (" (through the fault hook)" if FAULTS_ENTRY in docker_out else "")))
 
         env = {
             "OTEL_SEMCONV_STABILITY_OPT_IN": "http",  # stable metric names: http.server.request.duration in seconds
@@ -247,7 +270,7 @@ class PythonPack(LanguagePack):
         if detection.health_endpoint:
             env["OTEL_PYTHON_EXCLUDED_URLS"] = detection.health_endpoint.lstrip("/")
             notes.append(f"Exclude {detection.health_endpoint} from telemetry so probes don't count as traffic")
-        return InstrumentPlan(edits=edits, env=env, notes=notes, warnings=list(detection.warnings))
+        return InstrumentPlan(edits=edits, env=env, notes=notes, warnings=warnings)
 
     def packages_for(self, reqs: set[str]) -> dict[str, str]:
         libs = sorted({INSTRUMENTATIONS[r] for r in reqs if r in INSTRUMENTATIONS} | set(ALWAYS))
@@ -317,6 +340,24 @@ def _wrap_start(text: str) -> str | None:
         return None
     lines = text.splitlines()
     lines[start:end + 1] = [f"{kind} {json.dumps([WRAPPER, *tokens])}"]
+    return "\n".join(lines) + ("\n" if text.endswith("\n") else "")
+
+
+def _add_fault_hook(text: str, entry: str | None, faults) -> str | None:
+    """Start the app through the fault module and copy it into the image. None if already done."""
+    found = _start_instruction(text)
+    if not found or FAULTS_ENTRY in found[1]:
+        return None
+    kind, tokens, (start, end) = found
+    tokens = [FAULTS_ENTRY if t == entry else t for t in tokens]
+    lines = text.splitlines()
+    lines[start:end + 1] = [
+        f"# Fault injection for demos (Operability Factory): inactive outside {', '.join(faults.environments)}.",
+        f"COPY {FAULTS_MODULE}.py ./",
+        f"ENV OPFACTORY_APP={entry} OPFACTORY_FAULTS_PATH={faults.path} "
+        f"OPFACTORY_FAULTS_ENVIRONMENTS={','.join(faults.environments)}",
+        f"{kind} {json.dumps(tokens)}",
+    ]
     return "\n".join(lines) + ("\n" if text.endswith("\n") else "")
 
 

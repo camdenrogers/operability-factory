@@ -35,7 +35,7 @@ def run(ctx: RunContext) -> None:
     endpoint = collector.endpoint if collector.central else backend_endpoint
 
     try:
-        plan = pack.instrument(ctx.state["repo"], component, ctx.state["detection"])
+        plan = pack.instrument(ctx.state["repo"], component, ctx.state["detection"], faults=ctx.intake.faults)
     except PackError as exc:
         raise StageFailed(str(exc)) from exc
     for edit in plan.edits:

@@ -8,6 +8,9 @@ owner: camdenrogers
 owner_handles: ["@camdenrogers"]
 criticality: tier-2
 environment: test
+url: https://test.probablycollegefootball.com     # load generator and fault switch go here
+faults:
+  path: /api/__opfactory/faults                   # under /api/, which the frontend's nginx forwards to the backend
 
 journeys:
   - name: Get a matchup prediction

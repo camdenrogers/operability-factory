@@ -385,3 +385,81 @@ def link_collector(profile_name: str, endpoint: str) -> None:
     """Admin: use a collector the platform team already runs."""
     from .platform import link_collector as link
     link(PROFILES / f"{profile_name}.yaml", endpoint)
+
+
+# --- demo and verification ------------------------------------------------------------------------
+
+def _demo_dir() -> Path:
+    path = WORKSPACE / "demo"
+    path.mkdir(parents=True, exist_ok=True)
+    return path
+
+
+def start_traffic(name: str, minutes: float, rps: float) -> None:
+    """Journey traffic in a background process (so it survives page reloads); stop with stop_traffic."""
+    import os
+    import sys
+
+    stop_traffic(name)
+    log = (_demo_dir() / f"{name}-traffic.log").open("w")
+    proc = subprocess.Popen([sys.executable, "-m", "opfactory", "demo", "traffic", str(SERVICES / name),
+                             "--minutes", str(minutes), "--rps", str(rps)], cwd=ROOT, stdout=log,
+                            stderr=subprocess.STDOUT, start_new_session=True, env={**os.environ, "PYTHONUNBUFFERED": "1"})
+    (_demo_dir() / f"{name}-traffic.json").write_text(json.dumps({"pid": proc.pid, "minutes": minutes, "rps": rps}))
+
+
+def traffic_status(name: str) -> dict:
+    import os
+
+    info_path = _demo_dir() / f"{name}-traffic.json"
+    log_path = _demo_dir() / f"{name}-traffic.log"
+    last = (log_path.read_text().strip().splitlines() or [""])[-1] if log_path.exists() else ""
+    if not info_path.exists():
+        return {"running": False, "last": last}
+    info = json.loads(info_path.read_text())
+    try:
+        os.kill(info["pid"], 0)
+        running = True
+    except OSError:
+        running = False
+    return {"running": running, "last": last, **info}
+
+
+def stop_traffic(name: str) -> None:
+    import os
+    import signal
+
+    status = traffic_status(name)
+    if status.get("running"):
+        os.kill(status["pid"], signal.SIGTERM)
+    (_demo_dir() / f"{name}-traffic.json").unlink(missing_ok=True)
+
+
+def fault(name: str, profile: FactoryProfile, action: str, **kwargs) -> dict:
+    from .demo import fault as switch
+    return switch(load_intake(name), profile, action, **kwargs)
+
+
+def alerts(name: str, profile: FactoryProfile) -> list[dict]:
+    from .demo import alert_states
+    return alert_states(load_intake(name), profile)
+
+
+def verify(name: str, profile: FactoryProfile) -> dict:
+    from .verify import verify as run_verify
+    intake = load_intake(name)
+    return run_verify(profile, intake, default_out_dir(intake))
+
+
+def readiness(name: str, profile: FactoryProfile) -> dict | None:
+    """Readiness before / after for the last run, with post-deploy verification applied to "after"."""
+    from .verify import apply_verification
+
+    run_info = last_run(name)
+    if not run_info or not run_info.get("readiness"):
+        return None
+    path = default_out_dir(load_intake(name)) / "verify.json"
+    verification = json.loads(path.read_text()) if path.exists() else None
+    return {"before": run_info["readiness"]["before"],
+            "after": apply_verification(run_info["readiness"]["after"], verification, profile.readiness_weights),
+            "verified_at": verification.get("checked_at") if verification else None}
