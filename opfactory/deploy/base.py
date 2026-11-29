@@ -23,6 +23,7 @@ class InjectResult:
     notes: list[str] = field(default_factory=list)
     manual_steps: list[str] = field(default_factory=list)
     complete: bool = True  # False when a human must finish the change
+    usage: object = None  # agent.Usage, when an agent did the edit
 
 
 class DeployError(Exception):
@@ -34,7 +35,8 @@ class DeployAdapter(ABC):
 
     @abstractmethod
     def inject(self, repo: Repo, target: DeployTarget, workload: str, component_dir: str,
-               env: list[EnvSetting]) -> InjectResult: ...
+               env: list[EnvSetting], environment: str = "", agent=None) -> InjectResult:
+        """Set `env` on the workload. `agent` (an agent.LLM or None) is for adapters that need one."""
 
 
 def round_trip_yaml() -> YAML:

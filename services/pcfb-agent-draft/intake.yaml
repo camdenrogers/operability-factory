@@ -1,0 +1,55 @@
+# DRAFT written by the opfactory agent. Review every value before running `opfactory onboard`.
+# PCFB (probablycollegefootball.com) is a FastAPI backend with Postgres (Neon) that fits an opponent-adjusted offense/defense power-rating model on CollegeFootballData.com data. It serves neutral-site point-spread predictions, team ratings and rankings to a React single-page frontend. It runs on k3s on GCP behind Cloudflare Tunnel.
+
+# Open questions for a human:
+#   - Who owns this service? There is no CODEOWNERS file and no maintainer listed. Please confirm the owner (likely the repo owner) and an alerting contact.
+#   - Confirm the criticality tier. tier-3 is assumed because this is a free hobby/POC site without revenue. Raise it if the prod site at probablycollegefootball.com has users or commitments.
+#   - GET /api/teams returns an empty list with 200 when no model is trained. Should an empty response count as an availability failure for that journey?
+#   - GET /api/rankings and GET /api/predict return 503 before the first model is trained. Should bootstrap/refresh windows be excluded from SLO budgets?
+#   - POST /api/admin/refresh (and the pcfb-refresh CronJob) was excluded as an admin/background job. Should data freshness (model trained_at / through_date) be tracked as a separate freshness SLO instead?
+#   - Confirm that the probe team ids (61 = Georgia, 194 = Ohio State) are valid FBS ids in prod, or provide stable ids for synthetic probes.
+#   - The frontend (nginx-served React) can't be instrumented yet because there is no JavaScript language pack. Should edge or Cloudflare-level availability be monitored for it in the meantime?
+#   - Rankings.jsx exists, but frontend/src/api.js does not call /api/rankings. Confirm whether the UI actually uses the rankings endpoint or derives rankings from /api/teams.
+#   - What latency targets are acceptable? Requests are served through Cloudflare Tunnel to Spot VMs, and the Neon free-tier database may have cold-start latency.
+
+name: pcfb-agent-draft
+repo:
+  url: https://github.com/camdenrogers/pcfb
+  component: backend
+# owner: No CODEOWNERS file, and no maintainers or team named in README.md, CLAUDE.md or docs/platform.md. docs/platform.md only says to 'keep write access to the owner' and does not name anyone.
+owner: TODO-set-owner
+# criticality: This is a public, free hobby/POC app (README lists 'Ideas for next POCs'; the platform targets about $28/month on Spot VMs with a single control-plane node in one zone). It carries no revenue, has no auth or user data, and its data can be rebuilt from CFBD. Users would notice an outage, but the business impact is low.
+criticality: tier-3
+environment: test
+
+journeys:
+  # why: This is the app's core value: the user picks two FBS teams and gets a neutral-site spread, projected score and win probability. The frontend calls it interactively from the prediction card. It returns 503 if no model is active and 404 for unknown team ids.
+  - name: Predict a matchup spread
+    routes:
+    - GET /api/predict
+    slis:
+    - availability
+    - latency
+    probe:
+    - /api/predict?team_a=61&team_b=194
+    - /api/predict?team_a={team_a_id}&team_b={team_b_id}
+  # why: The team list populates the team picker, which must work before any prediction can be made. Rankings show the power ratings table, which is the main browsing view. Both are interactive page-load requests backed by the active model in Postgres.
+  - name: Load teams and power rankings
+    routes:
+    - GET /api/teams
+    - GET /api/rankings
+    slis:
+    - availability
+    - latency
+    probe:
+    - /api/teams
+    - /api/rankings?limit=25
+  # why: The frontend fetches this on page load to decide whether to show 'Building the model…' or the app. If it fails, the whole UI is unusable. It also exposes model freshness (trained_at, through), which matters for stale-data detection.
+  - name: Load model status on page open
+    routes:
+    - GET /api/model
+    slis:
+    - availability
+    - latency
+    probe:
+    - /api/model

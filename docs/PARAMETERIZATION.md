@@ -25,8 +25,8 @@ what it became, and why.
 | Postgres, CFBD API | Dependencies | Python pack (driver packages; hostnames in non-docstring string literals) | Feed runbook causes and dashboard dependency panels. |
 | `/api/health` | Health endpoint, excluded from telemetry | Python pack (route named health/healthz/livez/readyz/ping) | Probes shouldn't count as user traffic. |
 | `requirements.txt` + Dockerfile `CMD` edits | Instrumentation edits | Python pack `instrument` | One pack per language; the engine never branches on language. |
-| Helm `_helpers.tpl`, CronJob, ExternalSecret edits | Env injection | Deploy adapter (`kubernetes`, `compose` edit files; `helm` returns a manual step) | Helm templates are Go templates; a safe automated edit needs the milestone 3 agent plus `helm template` validation. |
-| Runbook text (Neon, `env/test`, `kubectl create job`) | Generic causes and first checks | Runbook template + manifest dependencies + deploy target | Repo-specific operational commands come from the milestone 3 agent, reviewed by a human. |
+| Helm `_helpers.tpl`, CronJob, ExternalSecret edits | Env injection | Deploy adapter (`kubernetes`, `compose` edit files; `helm` is an agent edit accepted only if the render differs by exactly the new env) | Helm templates are Go templates; the agent edits them, `helm template` proves the edit. |
+| Runbook text (Neon, `env/test`, `kubectl create job`) | Generic causes and first checks, plus agent notes citing repo files | Runbook template + manifest + `operability/runbook-notes.yaml` (agent-drafted, reviewed in the PR) | Repo-specific commands come from the repo's own docs, each with a checked citation. |
 | Dashboard layout | Fixed | Template | Same layout for every service, so on-call engineers know where to look. |
 
 ## Structural changes from the reference

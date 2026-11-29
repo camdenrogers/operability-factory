@@ -1,0 +1,16 @@
+apiVersion: batch/v1
+kind: CronJob
+metadata:
+  name: cleanup
+spec:
+  schedule: "0 * * * *"
+  jobTemplate:
+    spec:
+      template:
+        spec:
+          restartPolicy: Never
+          containers:
+            - name: cleanup
+              image: {{ .Values.image }}:{{ .Values.tag }}
+              command: [python, -m, shop.cleanup]
+              env: {{- include "shop.env" . | nindent 16 }}

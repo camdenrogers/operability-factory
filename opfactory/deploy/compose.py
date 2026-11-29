@@ -13,7 +13,7 @@ class ComposeAdapter(DeployAdapter):
     kind = "compose"
 
     def inject(self, repo: Repo, target: DeployTarget, workload: str, component_dir: str,
-               env: list[EnvSetting]) -> InjectResult:
+               env: list[EnvSetting], environment: str = "", agent=None) -> InjectResult:
         y = round_trip_yaml()
         text = repo.read(target.path) or ""
         doc = y.load(text)

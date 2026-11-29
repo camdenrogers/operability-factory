@@ -61,6 +61,11 @@ class Heartbeat(BaseModel):
     absent_for: str = Field(default="10m", pattern=DURATION)
 
 
+class AgentSettings(BaseModel):
+    enabled: bool = True  # off = deterministic mode (no LLM calls); also `--no-agent` on the CLI
+    model: str = "claude-opus-5-5"
+
+
 class PullRequest(BaseModel):
     branch: str = "operability/onboard"
     reviewers: list[str] = []
@@ -81,6 +86,7 @@ class FactoryProfile(YamlModel):
     contact_point: ContactPoint
     runbook_template: str = "runbook.md.j2"
     escalation: list[str] = Field(default=["Service owner"], description="Escalation steps after the owner")
+    agent: AgentSettings = AgentSettings()
     pull_request: PullRequest = PullRequest()
     readiness_weights: dict[str, int] = {}
 

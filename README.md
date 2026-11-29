@@ -16,7 +16,8 @@ intake ─► manifest ─► instrument ─► SLOs ─► alerts ─► dashbo
 ```bash
 python3 -m venv .venv && .venv/bin/pip install -e '.[dev]'
 cp .env.example .env    # fill in; never commit
-.venv/bin/python -m opfactory onboard services/bookshelf -v
+.venv/bin/python -m opfactory onboard services/bookshelf -v              # add --no-agent for no LLM calls
+.venv/bin/python -m opfactory draft https://github.com/org/repo --name svc   # agent drafts an intake
 ```
 
 Look at `workspace/runs/bookshelf-test/changes.diff`. Nothing is applied anywhere: the factory proposes,
@@ -37,6 +38,6 @@ a human reviews and merges, and the target repo's CI applies.
 
 ## Status
 
-Milestones 1 (reference design) and 2 (templates + deterministic engine) are done. Next: the LLM agent for
-intake drafting, Helm edits and runbook enrichment (3), readiness score + PR + CI (4), UI (5), fault
-injection and demo (6).
+Milestones 1 (reference design), 2 (templates + deterministic engine) and 3 (agent: intake drafting,
+render-verified Helm edits, cited runbook notes) are done. Next: readiness score + PR + CI (4), UI (5),
+fault injection and demo (6).

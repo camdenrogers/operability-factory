@@ -15,9 +15,16 @@ runbooks, Terraform). Engine first (`opfactory/`, runs headless); UI later (`ui/
 python3 -m venv .venv && .venv/bin/pip install -e '.[dev]'
 .venv/bin/python -m opfactory onboard services/bookshelf -v   # second sample, local
 .venv/bin/python -m opfactory onboard services/pcfb -v        # first test service, clones from GitHub
+.venv/bin/python -m opfactory draft <git-url> --name <svc>    # agent drafts services/<svc>/intake.yaml
+.venv/bin/python -m opfactory onboard services/<svc> --no-agent  # deterministic, no LLM calls
 .venv/bin/python -m opfactory schema                          # regenerate schemas/*.json after model changes
-.venv/bin/pytest -q                                           # all tests (needs terraform on PATH)
+.venv/bin/pytest -q                                           # offline tests (needs terraform and helm on PATH)
+.venv/bin/pytest -q -m live                                   # live Claude API tests: costs money, ask first
 ```
+
+Agent steps live in `opfactory/agent/`: each is one structured request validated in code (see
+docs/DECISIONS.md). Answers are cached in `workspace/agent-cache/`; delete an entry to force a fresh answer.
+Test agent logic offline with the `ScriptedLLM` in `tests/test_agent.py`, not with live calls.
 
 Use `python -m opfactory`, not the `opfactory` script: on this Mac the editable install's `.pth` file keeps
 getting the macOS `hidden` flag, and Python 3.13 skips hidden `.pth` files.
@@ -41,6 +48,8 @@ Output goes to `workspace/runs/<service>-<env>/` (gitignored): `changes.diff`, `
   (`git config core.hooksPath .githooks`) scans commits.
 - **Validate before proposing.** Every generated artifact passes YAML/schema/OpenSLO checks and
   `terraform fmt` + `validate` in the Validate stage.
+- **Agent outputs are validated, never trusted.** A new agent step needs a code validator that would catch
+  its likely failure mode, a deterministic fallback, and offline tests with a scripted model.
 - **Nothing applies.** The factory never applies Terraform or changes Grafana. CI in the target repo applies
   after a human merges.
 - Prefer simple, readable code; this code is presented to clients.

@@ -93,5 +93,6 @@ The first test service is only the first test subject and demo app. The factory 
 | 2026-11-28 | Availability SLOs are request-based at the tier default (tier 2: 99.5%). Server health is a separate heartbeat alert (`not-reporting`), not an SLO. |
 | 2026-11-28 | Direct OTLP export (no collector) for the first targets. |
 | 2026-11-28 | The CLI takes a service directory: `opfactory onboard services/<name>` (intake.yaml inside). Milestone 3 adds drafting an intake from a bare repo URL. Run as `python -m opfactory` on macOS (see CLAUDE.md). |
-| 2026-11-28 | Helm charts: milestone 2 returns the env block as a manual step; milestone 3 adds an agent edit validated with `helm template`. Plain Kubernetes manifests and Compose files are edited automatically. |
+| 2026-11-28 | Helm charts are edited by the agent and accepted only if `helm template` renders exactly the added env (milestone 3); without the agent the env block is a manual step. Plain Kubernetes manifests and Compose files are edited deterministically. |
+| 2026-11-28 | `opfactory draft <repo>` drafts `services/<name>/intake.yaml` (journeys, owner, tier, open questions) for a human to review; `onboard` then runs from the reviewed intake. |
 | 2026-11-28 | Fault injection: opt-in generic middleware from the language pack, test environment only, admin-token protected. Demo traffic from a vendor-neutral load generator. |

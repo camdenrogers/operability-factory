@@ -25,6 +25,15 @@ requests, so no error budget is spent.
 {% for step in first_checks %}
 {{ loop.index }}. {{ step }}
 {% endfor %}
+{% set repo_checks = (notes.outage_checks if not slo else notes.slo_checks) if notes else [] %}
+{% if repo_checks %}
+
+From this service's repo:
+
+{% for item in repo_checks %}
+- {{ item.text }} *(source: `{{ item.evidence }}`)*
+{% endfor %}
+{% endif %}
 
 ## Likely causes
 
@@ -33,6 +42,19 @@ requests, so no error budget is spent.
 {% for cause, signal in causes %}
 | {{ cause }} | {{ signal }} |
 {% endfor %}
+{% if notes %}
+{% for c in notes.causes %}
+| {{ c.cause | replace('|', '\\|') }} | {{ c.signal | replace('|', '\\|') }} *(source: `{{ c.evidence }}`)* |
+{% endfor %}
+{% endif %}
+{% if notes and notes.recovery %}
+
+## Recovery
+
+{% for item in notes.recovery %}
+- {{ item.text }} *(source: `{{ item.evidence }}`)*
+{% endfor %}
+{% endif %}
 
 ## Escalation
 

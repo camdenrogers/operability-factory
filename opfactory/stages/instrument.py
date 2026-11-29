@@ -44,13 +44,16 @@ def run(ctx: RunContext) -> None:
     ctx.log(f"OpenTelemetry settings: {', '.join(s.name for s in env)}",
             f"Exports straight to {endpoint} over OTLP/HTTP; the auth header comes from a secret, never a file")
     try:
-        result = ADAPTERS[target.kind].inject(Repo(ctx.repo_dir), target, manifest.name, component.path, env)
+        result = ADAPTERS[target.kind].inject(Repo(ctx.repo_dir), target, manifest.name, component.path, env,
+                                              environment=manifest.environment, agent=ctx.llm)
     except DeployError as exc:
         raise StageFailed(str(exc)) from exc
     for edit in result.edits:
         ctx.write(edit.path, edit.content, edit.reason)
     for note in result.notes:
         ctx.log(note)
+    if result.usage is not None:
+        ctx.record_usage(result.usage)
     ctx.manual_steps += result.manual_steps
     if not result.complete:
         ctx.warn(f"{target.kind} config needs a manual edit; the exact change is listed as a manual step.")

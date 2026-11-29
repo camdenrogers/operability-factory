@@ -14,7 +14,7 @@ class KubernetesAdapter(DeployAdapter):
     kind = "kubernetes"
 
     def inject(self, repo: Repo, target: DeployTarget, workload: str, component_dir: str,
-               env: list[EnvSetting]) -> InjectResult:
+               env: list[EnvSetting], environment: str = "", agent=None) -> InjectResult:
         y = round_trip_yaml()
         text = repo.read(target.path) or ""
         docs = list(y.load_all(text))

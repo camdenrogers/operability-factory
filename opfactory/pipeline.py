@@ -57,6 +57,7 @@ class RunContext:
     intake: ServiceIntake
     service_dir: Path | None  # services/<name>/ (holds a human-edited service.yaml, if any)
     out_dir: Path
+    llm: Any = None  # agent.LLM when the agent is on; None = deterministic mode
     state: dict[str, Any] = field(default_factory=dict)  # stage outputs: repo, facts, manifest, slos, ...
     changes: dict[str, Change] = field(default_factory=dict)
     manual_steps: list[str] = field(default_factory=list)
@@ -72,6 +73,13 @@ class RunContext:
 
     def warn(self, message: str) -> None:
         self._current.warnings.append(redact(message))
+
+    def record_usage(self, usage) -> None:
+        """Add one agent task's token usage to the run total and log it on the current stage."""
+        from .agent import Usage
+        total = self.state.setdefault("agent_usage", Usage())
+        total.add(usage)
+        self.log(f"Agent: {usage.summary()}")
 
     def write(self, rel: str, content: str, reason: str) -> None:
         """Write a file into the working copy and record it as a change (no-op if unchanged)."""
@@ -106,10 +114,12 @@ def default_out_dir(intake: ServiceIntake) -> Path:
 
 def run_pipeline(profile: FactoryProfile, intake: ServiceIntake, *, service_dir: Path | None = None,
                  out_dir: Path | None = None, on_update: Listener | None = None,
-                 stages: list[Stage] | None = None) -> RunContext:
+                 stages: list[Stage] | None = None, llm: Any = None) -> RunContext:
+    """Run every stage. Pass an agent.LLM as `llm` to enable agent steps; None runs deterministically."""
     from .stages import STAGES
 
-    ctx = RunContext(profile=profile, intake=intake, service_dir=service_dir, out_dir=out_dir or default_out_dir(intake))
+    ctx = RunContext(profile=profile, intake=intake, service_dir=service_dir,
+                     out_dir=out_dir or default_out_dir(intake), llm=llm)
     ctx.out_dir.mkdir(parents=True, exist_ok=True)
     stages = stages or STAGES
     ctx.results = [StageResult(key, title) for key, title, _ in stages]
@@ -159,5 +169,6 @@ def write_outputs(ctx: RunContext) -> None:
         "stages": [asdict(r) for r in ctx.results],
         "changes": [{"path": c.path, "new": c.before is None, "reason": c.reason} for c in ctx.changes.values()],
         "manual_steps": ctx.manual_steps,
+        "agent": ctx.state["agent_usage"].summary() if "agent_usage" in ctx.state else "off",
     }
     (ctx.out_dir / "run.json").write_text(redact(json.dumps(run, indent=2)))

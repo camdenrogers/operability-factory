@@ -1,5 +1,21 @@
 {
   "$defs": {
+    "AgentSettings": {
+      "properties": {
+        "enabled": {
+          "default": true,
+          "title": "Enabled",
+          "type": "boolean"
+        },
+        "model": {
+          "default": "claude-opus-5-5",
+          "title": "Model",
+          "type": "string"
+        }
+      },
+      "title": "AgentSettings",
+      "type": "object"
+    },
     "Backend": {
       "properties": {
         "type": {
@@ -280,6 +296,13 @@
       },
       "title": "Escalation",
       "type": "array"
+    },
+    "agent": {
+      "$ref": "#/$defs/AgentSettings",
+      "default": {
+        "enabled": true,
+        "model": "claude-opus-5-5"
+      }
     },
     "pull_request": {
       "$ref": "#/$defs/PullRequest",

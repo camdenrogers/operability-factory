@@ -34,4 +34,8 @@ include = ["opfactory*"]
 [tool.pytest.ini_options]
 testpaths = ["tests"]
 pythonpath = ["."]
-markers = ["network: needs to clone a public repo from GitHub (cached after the first run)"]
+addopts = "-m 'not live'"
+markers = [
+  "network: needs to clone a public repo from GitHub (cached after the first run)",
+  "live: calls the Claude API and costs money; run with: pytest -m live",
+]

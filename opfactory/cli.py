@@ -1,7 +1,11 @@
 """opfactory command line.
 
+  opfactory draft <repo-url-or-path>     agent drafts services/<name>/intake.yaml for a human to review
   opfactory onboard services/<name>      run the pipeline for a service (dir with intake.yaml, or the file)
   opfactory schema                       write JSON Schemas for profile, intake and manifest to schemas/
+
+Agent steps (intake drafting, Helm edits, runbook notes) use Claude when ANTHROPIC_API_KEY is set and the
+profile's agent is enabled. --no-agent runs fully deterministically.
 """
 from __future__ import annotations
 
@@ -28,13 +32,37 @@ def main(argv: list[str] | None = None) -> int:
     onboard.add_argument("--profile", default=str(ROOT / "profiles" / "default.yaml"))
     onboard.add_argument("--out", help="output directory (default: workspace/runs/<service>-<env>)")
     onboard.add_argument("-v", "--verbose", action="store_true", help="show every decision and why")
+    onboard.add_argument("--no-agent", action="store_true", help="deterministic mode: no LLM calls")
+
+    draft = sub.add_parser("draft", help="draft an intake for a repo with the agent")
+    draft.add_argument("repo", help="git URL or local path")
+    draft.add_argument("--name", help="service name (default: the agent proposes one)")
+    draft.add_argument("--ref", help="branch, tag or commit to read")
+    draft.add_argument("--profile", default=str(ROOT / "profiles" / "default.yaml"))
+    draft.add_argument("--force", action="store_true", help="overwrite an existing intake.yaml")
 
     sub.add_parser("schema", help="write JSON Schemas to schemas/")
 
     args = parser.parse_args(argv)
     if args.command == "schema":
         return _schema()
+    if args.command == "draft":
+        return _draft(args)
     return _onboard(args)
+
+
+def _agent(profile: FactoryProfile, disabled: bool):
+    """An LLM handle, or None (with the reason printed) for deterministic mode."""
+    from .agent import LLM
+    from .secrets import get_setting
+    if disabled or not profile.agent.enabled:
+        print("Agent: off (deterministic mode)\n")
+        return None
+    if not get_setting("ANTHROPIC_API_KEY"):
+        print("Agent: off (ANTHROPIC_API_KEY not set)\n")
+        return None
+    print(f"Agent: on ({profile.agent.model})\n")
+    return LLM(model=profile.agent.model)
 
 
 def _onboard(args) -> int:
@@ -67,16 +95,81 @@ def _onboard(args) -> int:
             print("      " + r.error.replace("\n", "\n      "))
 
     ctx = run_pipeline(profile, intake, service_dir=intake_path.parent,
-                       out_dir=Path(args.out) if args.out else None, on_update=show)
+                       out_dir=Path(args.out) if args.out else None, on_update=show,
+                       llm=_agent(profile, args.no_agent))
 
     ok = all(r.status == "done" for r in ctx.results)
     print(f"\n{len(ctx.changes)} files changed. Output: {ctx.out_dir}")
     print(f"  changes.diff   all changes as one diff\n  changes/       changed files only\n  run.json       stage log")
+    if "agent_usage" in ctx.state:
+        print(f"Agent usage: {ctx.state['agent_usage'].summary()}")
     if ctx.manual_steps:
         print("\nManual steps (will go in the PR description):")
         for i, step in enumerate(dict.fromkeys(ctx.manual_steps), 1):
             print(f"  {i}. " + step.replace("\n", "\n     "))
     return 0 if ok else 1
+
+
+def _draft(args) -> int:
+    import re
+
+    from . import WORKSPACE
+    from .agent import AgentError
+    from .agent.intake_draft import draft_intake, to_intake_yaml
+    from .discovery import Repo, discover
+    from .models.intake import RepoSource
+    from .source import SourceError, checkout
+
+    try:
+        profile = FactoryProfile.load(args.profile)
+    except (ValidationError, ValueError) as exc:
+        print(f"error: invalid profile:\n{exc}", file=sys.stderr)
+        return 2
+    llm = _agent(profile, disabled=False)
+    if llm is None:
+        print("error: drafting needs the agent (set ANTHROPIC_API_KEY and enable agent in the profile)", file=sys.stderr)
+        return 2
+    is_url = re.match(r"^(https?://|git@)", args.repo) is not None
+    source = RepoSource(url=args.repo, ref=args.ref) if is_url else RepoSource(path=args.repo)
+    slug = re.sub(r"[^a-z0-9]+", "-", args.repo.lower()).strip("-")[-60:]
+    try:
+        path, desc = checkout(source, WORKSPACE / "drafts" / slug)
+    except SourceError as exc:
+        print(f"error: {exc}", file=sys.stderr)
+        return 2
+    repo = Repo(path)
+    facts = discover(repo)
+    if not facts.components:
+        print("error: no service code found (no dependency manifest)", file=sys.stderr)
+        return 1
+    print(f"Reading {desc}: {len(facts.files)} files, components: "
+          + ", ".join(f"{c.path} ({c.language})" for c in facts.components))
+    try:
+        draft, _, usage = draft_intake(llm, repo, facts, profile, name_hint=args.name)
+    except AgentError as exc:
+        print(f"error: {exc}", file=sys.stderr)
+        return 1
+
+    name = args.name or draft.service_name
+    out = ROOT / "services" / name / "intake.yaml"
+    if out.exists() and not args.force:
+        print(f"error: {out.relative_to(ROOT)} exists; use --force to overwrite", file=sys.stderr)
+        return 1
+    repo_field = {"url": args.repo, **({"ref": args.ref} if args.ref else {})} if is_url else {"path": args.repo}
+    draft = draft.model_copy(update={"service_name": name})
+    out.parent.mkdir(parents=True, exist_ok=True)
+    out.write_text(to_intake_yaml(draft, repo_field, single_component=len(facts.components) == 1))
+
+    print(f"\nDraft for {name} ({draft.criticality}, owner: {draft.owner or 'unknown'})")
+    for j in draft.journeys:
+        print(f"  - {j.name}: {', '.join(j.routes)} [{', '.join(j.slis)}]\n      why: {j.why}")
+    if draft.open_questions:
+        print("\nOpen questions:")
+        for q in draft.open_questions:
+            print(f"  ? {q}")
+    print(f"\nWrote {out.relative_to(ROOT)}. Review it, then: python -m opfactory onboard services/{name}")
+    print(f"Agent usage: {usage.summary()}")
+    return 0
 
 
 def _schema() -> int:
