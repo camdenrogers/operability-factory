@@ -1,0 +1,25 @@
+# Intake for the first test service. Everything service-specific lives here, not in the engine.
+name: pcfb-backend
+repo:
+  url: https://github.com/camdenrogers/pcfb
+  ref: main
+  component: backend          # the repo also has a frontend
+owner: camdenrogers
+owner_handles: ["@camdenrogers"]
+criticality: tier-2
+environment: test
+
+journeys:
+  - name: Get a matchup prediction
+    routes: ["GET /api/predict"]
+    slis: [availability, latency]
+    probe: ["GET /api/teams", "GET /api/predict?team_a={id}&team_b={id}"]
+  - name: Browse power ratings
+    routes: ["GET /api/rankings", "GET /api/teams", "GET /api/model"]
+    slis: [availability]
+    probe: ["GET /api/rankings?limit=25"]
+
+# Plan and apply happen in the factory's central workflow, with the factory's identity and state bucket:
+# nothing in this service's cloud project or secret store is used.
+ci:
+  auth: central

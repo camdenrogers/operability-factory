@@ -47,6 +47,9 @@ def test_first_service_codeowners_ci_and_readiness(profile, first_service_intake
     step_uses = [s["uses"] for s in jobs["validate"]["steps"] if "uses" in s]
     assert step_uses and all(re.search(r"@[0-9a-f]{40}$", u) for u in step_uses), "actions must be pinned to SHAs"
     assert "secrets" not in workflow and "gcloud" not in workflow
+    assert "workflow_dispatch" in workflow and "workflow_dispatch" in jobs["apply"]["if"]  # manual re-apply
+    versions = ctx.changes["operability/terraform/versions.tf"].after
+    assert 'retry_status_codes = ["429", "5xx", "403"]' in versions  # Grafana read-after-create lag
     readiness = ctx.state["readiness"]
     assert (readiness["before"]["score"], readiness["after"]["score"]) == (10, 95)  # as the reference predicted
 

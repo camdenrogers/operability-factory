@@ -20,4 +20,11 @@ terraform {
 }
 
 # GRAFANA_URL and GRAFANA_AUTH come from CI environment variables (read from the secret store), never from files.
-provider "grafana" {}
+provider "grafana" {
+  # Grafana Cloud can briefly answer 403 when reading back an object it has just created (eventual
+  # consistency in its folder storage). Retrying 403 as well as the defaults (429, 5xx) makes first
+  # applies reliable; a real permissions problem still fails, after the retries.
+  retries            = 5
+  retry_wait         = 5
+  retry_status_codes = ["429", "5xx", "403"]
+}
