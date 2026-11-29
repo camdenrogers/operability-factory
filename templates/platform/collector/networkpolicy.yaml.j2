@@ -1,0 +1,32 @@
+# Any namespace may send telemetry to the collector; nothing else may reach it.
+apiVersion: networking.k8s.io/v1
+kind: NetworkPolicy
+metadata:
+  name: {{ name }}-ingress
+  namespace: {{ namespace }}
+  labels: {{ labels }}
+spec:
+  podSelector:
+    matchLabels: {app.kubernetes.io/name: {{ name }}}
+  policyTypes: [Ingress]
+  ingress:
+    - from:
+        - namespaceSelector: {}
+      ports:
+        - {port: 4317}
+        - {port: 4318}
+---
+# The collector may reach the backend, but not the cloud metadata server (which hands out node credentials).
+apiVersion: networking.k8s.io/v1
+kind: NetworkPolicy
+metadata:
+  name: {{ name }}-egress
+  namespace: {{ namespace }}
+  labels: {{ labels }}
+spec:
+  podSelector:
+    matchLabels: {app.kubernetes.io/name: {{ name }}}
+  policyTypes: [Egress]
+  egress:
+    - to:
+        - ipBlock: {cidr: 0.0.0.0/0, except: [169.254.169.254/32]}

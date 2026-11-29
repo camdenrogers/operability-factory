@@ -61,6 +61,52 @@ class Heartbeat(BaseModel):
     absent_for: str = Field(default="10m", pattern=DURATION)
 
 
+class CollectorDeploy(BaseModel):
+    """Where and how the factory deploys a new central collector (as a PR to a GitOps repo)."""
+    repo: str = Field(description="GitHub URL of the GitOps repo that deploys to the cluster")
+    path: str = Field(description="Directory in that repo synced to the cluster (e.g. by Argo CD or Flux)")
+    namespace: str = "observability"
+    name: str = "otel-gateway"
+    image: str = "otel/opentelemetry-collector-contrib:0.165.0"
+    memory_limit_mib: int = 256
+    # Where the backend ingest token comes from. With a secret store, an ExternalSecret syncs it;
+    # without one, an admin creates the Kubernetes Secret by hand (listed in the PR).
+    secret_store_kind: Literal["ClusterSecretStore", "SecretStore"] = "ClusterSecretStore"
+    secret_store: str | None = None
+    token_secret: str = Field(default="otel-backend-token", description="Name of the token in the secret store")
+
+
+class CollectorSettings(BaseModel):
+    """The central OpenTelemetry collector services send to.
+
+    none      services export straight to the backend, each with its own credential
+    deploy    the factory deploys a new central collector (admin action: opfactory platform deploy-collector)
+    existing  services send to a collector the platform team already runs (opfactory platform link-collector)
+    """
+    mode: Literal["none", "deploy", "existing"] = "none"
+    endpoint: str | None = Field(default=None, description="OTLP/HTTP endpoint services send to")
+    deploy: CollectorDeploy | None = None
+
+    @model_validator(mode="after")
+    def _complete(self) -> CollectorSettings:
+        if self.mode == "existing" and not self.endpoint:
+            raise ValueError("platform.collector.mode is existing but no endpoint is set")
+        if self.mode == "deploy":
+            if self.deploy is None:
+                raise ValueError("platform.collector.mode is deploy but platform.collector.deploy is missing")
+            if not self.endpoint:
+                self.endpoint = f"http://{self.deploy.name}.{self.deploy.namespace}.svc.cluster.local:4318"
+        return self
+
+    @property
+    def central(self) -> bool:
+        return self.mode in ("deploy", "existing")
+
+
+class PlatformSettings(BaseModel):
+    collector: CollectorSettings = CollectorSettings()
+
+
 class AgentSettings(BaseModel):
     enabled: bool = True  # off = deterministic mode (no LLM calls); also `--no-agent` on the CLI
     model: str = "claude-opus-5-5"
@@ -86,6 +132,7 @@ class FactoryProfile(YamlModel):
     contact_point: ContactPoint
     runbook_template: str = "runbook.md.j2"
     escalation: list[str] = Field(default=["Service owner"], description="Escalation steps after the owner")
+    platform: PlatformSettings = PlatformSettings()
     agent: AgentSettings = AgentSettings()
     pull_request: PullRequest = PullRequest()
     readiness_weights: dict[str, int] = {}

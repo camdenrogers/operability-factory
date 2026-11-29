@@ -10,6 +10,25 @@ backend:
     otlp_endpoint: ${GRAFANA_OTLP_ENDPOINT}
     otlp_instance_id: ${GRAFANA_OTLP_INSTANCE_ID}
 
+# Central OpenTelemetry collector (platform admin setting). Services send to it with no credentials;
+# only the collector holds the backend token.
+#   none      services export straight to the backend, each with its own credential
+#   deploy    `opfactory platform deploy-collector` opens a PR that deploys a new collector
+#   existing  `opfactory platform link-collector --endpoint URL` points at one the platform team runs
+platform:
+  collector:
+    mode: deploy
+    deploy:
+      repo: https://github.com/camdenrogers/pcfb      # GitOps repo whose path Argo CD syncs to the cluster
+      path: deploy/platform/observability
+      namespace: observability
+      name: otel-gateway
+      image: otel/opentelemetry-collector-contrib:0.165.0
+      memory_limit_mib: 256
+      secret_store_kind: ClusterSecretStore
+      secret_store: gcp-secret-manager
+      token_secret: grafana-otlp-token
+
 naming:
   folder: "{service} ({environment})"
   secret_otlp_headers: otel-exporter-otlp-headers   # secret the deploy config reads the OTLP auth header from

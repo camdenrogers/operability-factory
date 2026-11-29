@@ -14,6 +14,7 @@ concurrency:
 
 env:
   HELM_VERSION: v4.3.2
+  OTELCOL_VERSION: 0.165.0
 
 jobs:
   test:
@@ -35,6 +36,17 @@ jobs:
           sha256sum -c "helm-$HELM_VERSION-linux-amd64.tar.gz.sha256sum"
           tar -xzf "helm-$HELM_VERSION-linux-amd64.tar.gz"
           sudo install -m 0755 linux-amd64/helm /usr/local/bin/helm
+      - name: Install the OpenTelemetry Collector (checksum verified; validates collector configs)
+        run: |
+          set -euo pipefail
+          cd "$RUNNER_TEMP"
+          f="otelcol-contrib_${OTELCOL_VERSION}_linux_amd64.tar.gz"
+          base="https://github.com/open-telemetry/opentelemetry-collector-releases/releases/download/v$OTELCOL_VERSION"
+          curl -fsSLO "$base/$f"
+          curl -fsSLO "$base/$f.sha256"
+          echo "$(awk '{print $1}' "$f.sha256")  $f" | sha256sum -c
+          tar -xzf "$f" otelcol-contrib
+          sudo install -m 0755 otelcol-contrib /usr/local/bin/otelcol-contrib
       - name: Install the factory
         run: |
           python3 -m venv .venv

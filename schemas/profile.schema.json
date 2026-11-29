@@ -91,6 +91,115 @@
       "title": "BurnRate",
       "type": "object"
     },
+    "CollectorDeploy": {
+      "description": "Where and how the factory deploys a new central collector (as a PR to a GitOps repo).",
+      "properties": {
+        "repo": {
+          "description": "GitHub URL of the GitOps repo that deploys to the cluster",
+          "title": "Repo",
+          "type": "string"
+        },
+        "path": {
+          "description": "Directory in that repo synced to the cluster (e.g. by Argo CD or Flux)",
+          "title": "Path",
+          "type": "string"
+        },
+        "namespace": {
+          "default": "observability",
+          "title": "Namespace",
+          "type": "string"
+        },
+        "name": {
+          "default": "otel-gateway",
+          "title": "Name",
+          "type": "string"
+        },
+        "image": {
+          "default": "otel/opentelemetry-collector-contrib:0.165.0",
+          "title": "Image",
+          "type": "string"
+        },
+        "memory_limit_mib": {
+          "default": 256,
+          "title": "Memory Limit Mib",
+          "type": "integer"
+        },
+        "secret_store_kind": {
+          "default": "ClusterSecretStore",
+          "enum": [
+            "ClusterSecretStore",
+            "SecretStore"
+          ],
+          "title": "Secret Store Kind",
+          "type": "string"
+        },
+        "secret_store": {
+          "anyOf": [
+            {
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Secret Store"
+        },
+        "token_secret": {
+          "default": "otel-backend-token",
+          "description": "Name of the token in the secret store",
+          "title": "Token Secret",
+          "type": "string"
+        }
+      },
+      "required": [
+        "repo",
+        "path"
+      ],
+      "title": "CollectorDeploy",
+      "type": "object"
+    },
+    "CollectorSettings": {
+      "description": "The central OpenTelemetry collector services send to.\n\nnone      services export straight to the backend, each with its own credential\ndeploy    the factory deploys a new central collector (admin action: opfactory platform deploy-collector)\nexisting  services send to a collector the platform team already runs (opfactory platform link-collector)",
+      "properties": {
+        "mode": {
+          "default": "none",
+          "enum": [
+            "none",
+            "deploy",
+            "existing"
+          ],
+          "title": "Mode",
+          "type": "string"
+        },
+        "endpoint": {
+          "anyOf": [
+            {
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "description": "OTLP/HTTP endpoint services send to",
+          "title": "Endpoint"
+        },
+        "deploy": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/CollectorDeploy"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null
+        }
+      },
+      "title": "CollectorSettings",
+      "type": "object"
+    },
     "ContactPoint": {
       "properties": {
         "type": {
@@ -178,6 +287,20 @@
         "target"
       ],
       "title": "LatencyDefault",
+      "type": "object"
+    },
+    "PlatformSettings": {
+      "properties": {
+        "collector": {
+          "$ref": "#/$defs/CollectorSettings",
+          "default": {
+            "mode": "none",
+            "endpoint": null,
+            "deploy": null
+          }
+        }
+      },
+      "title": "PlatformSettings",
       "type": "object"
     },
     "PullRequest": {
@@ -296,6 +419,16 @@
       },
       "title": "Escalation",
       "type": "array"
+    },
+    "platform": {
+      "$ref": "#/$defs/PlatformSettings",
+      "default": {
+        "collector": {
+          "deploy": null,
+          "endpoint": null,
+          "mode": "none"
+        }
+      }
     },
     "agent": {
       "$ref": "#/$defs/AgentSettings",

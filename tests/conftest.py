@@ -25,6 +25,13 @@ def profile(monkeypatch) -> FactoryProfile:
 
 
 @pytest.fixture
+def direct_profile(profile) -> FactoryProfile:
+    """The default profile with no central collector: services export straight to the backend."""
+    from opfactory.models.profile import PlatformSettings
+    return profile.model_copy(update={"platform": PlatformSettings()})
+
+
+@pytest.fixture
 def bookshelf_intake() -> ServiceIntake:
     return ServiceIntake.load(ROOT / "services" / "bookshelf" / "intake.yaml")
 

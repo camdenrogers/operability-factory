@@ -11,6 +11,11 @@ from opfactory.pipeline import run_pipeline
 from .conftest import needs_terraform
 
 
+def container_env(manifest_text: str) -> dict:
+    deployment = next(d for d in yaml.safe_load_all(manifest_text) if d and d["kind"] == "Deployment")
+    return {e["name"]: e for e in deployment["spec"]["template"]["spec"]["containers"][0]["env"]}
+
+
 def statuses(ctx):
     return {r.key: r.status for r in ctx.results}
 
@@ -33,7 +38,19 @@ def test_flask_sample_end_to_end(profile, bookshelf_intake, tmp_path):
     assert len([f for f in out if f.startswith("operability/openslo/")]) == 3
     assert len([f for f in out if f.startswith("operability/runbooks/")]) == 7  # 3 SLOs x 2 burn rates + heartbeat
     run = json.loads((tmp_path / "out" / "run.json").read_text())
-    assert run["ok"] and run["manual_steps"]
+    assert run["ok"] and run["manual_steps"] == []  # central collector: nothing for the service team to do
+    names = container_env(out["k8s/deployment.yaml"])
+    assert names["OTEL_EXPORTER_OTLP_ENDPOINT"]["value"] == "http://otel-gateway.observability.svc.cluster.local:4318"
+    assert "OTEL_EXPORTER_OTLP_HEADERS" not in names
+
+
+@needs_terraform
+def test_direct_export_mode_gives_each_service_a_credential(direct_profile, bookshelf_intake, tmp_path):
+    ctx = run_pipeline(direct_profile, bookshelf_intake, out_dir=tmp_path / "out")
+    names = container_env(ctx.changes["k8s/deployment.yaml"].after)
+    assert names["OTEL_EXPORTER_OTLP_ENDPOINT"]["value"].startswith("https://otlp-gateway-prod-example")
+    assert names["OTEL_EXPORTER_OTLP_HEADERS"]["valueFrom"]["secretKeyRef"]["optional"] is True
+    assert any("OTEL_EXPORTER_OTLP_HEADERS" in s for s in ctx.manual_steps)
 
 
 @pytest.mark.network

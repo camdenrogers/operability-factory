@@ -19,6 +19,8 @@ python3 -m venv .venv && .venv/bin/pip install -e '.[dev]'
 .venv/bin/python -m opfactory onboard services/<svc> --no-agent  # deterministic, no LLM calls
 .venv/bin/python -m opfactory pr services/<svc> --dry-run      # preview the PR description
 .venv/bin/python -m opfactory pr services/<svc>                # open/update the PR (the human approval step)
+.venv/bin/python -m opfactory platform deploy-collector --dry-run   # admin: central collector bundle
+.venv/bin/python -m opfactory platform status                  # admin: collector mode, PR, telemetry
 .venv/bin/python -m opfactory schema                          # regenerate schemas/*.json after model changes
 .venv/bin/pytest -q                                           # offline tests (needs terraform and helm on PATH)
 .venv/bin/pytest -q -m live                                   # live Claude API tests: costs money, ask first
@@ -58,4 +60,5 @@ Output goes to `workspace/runs/<service>-<env>/` (gitignored): `changes.diff`, `
 
 ## Local machine
 
-Apple Silicon Mac, zsh. No Homebrew (the `/usr/local` copy is x86): install arm64 binaries into `~/.local/bin`.
+Apple Silicon Mac, zsh. No Homebrew (the `/usr/local` copy is x86): install arm64 binaries into `~/.local/bin`
+(terraform, helm 4.3.2 and otelcol-contrib 0.165.0 are there, checksums verified).

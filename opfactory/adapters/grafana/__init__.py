@@ -31,6 +31,14 @@ class GrafanaAdapter(BackendAdapter):
     def otlp_endpoint(self) -> str:
         return self.settings.otlp_endpoint
 
+    def collector_exporter(self, token_env: str) -> tuple[dict, dict, dict[str, str]]:
+        """Grafana Cloud OTLP gateway with Basic auth: user = stack instance ID, password = access policy token."""
+        extensions = {"basicauth/backend": {"client_auth": {"username": "${env:BACKEND_USER}",
+                                                            "password": "${env:" + token_env + "}"}}}
+        exporters = {"otlphttp/backend": {"endpoint": self.settings.otlp_endpoint,
+                                          "auth": {"authenticator": "basicauth/backend"}}}
+        return extensions, exporters, {"BACKEND_USER": self.settings.otlp_instance_id}
+
     def compile(self, inp: CompileInput) -> tuple[dict[str, str], list[str]]:
         m, p = inp.manifest, inp.profile
         notes = []

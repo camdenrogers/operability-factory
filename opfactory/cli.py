@@ -3,6 +3,9 @@
   opfactory draft <repo-url-or-path>     agent drafts services/<name>/intake.yaml for a human to review
   opfactory onboard services/<name>      run the pipeline for a service (dir with intake.yaml, or the file)
   opfactory pr services/<name>           open or update the PR for the last reviewed run (the approval step)
+  opfactory platform deploy-collector    admin: open a PR that deploys the central OpenTelemetry collector
+  opfactory platform link-collector --endpoint URL   admin: use a collector the platform team already runs
+  opfactory platform status              admin: collector mode, deploy PR, and whether its telemetry arrives
   opfactory schema                       write JSON Schemas for profile, intake and manifest to schemas/
 
 Agent steps (intake drafting, Helm edits, runbook notes) use Claude when ANTHROPIC_API_KEY is set and the
@@ -48,6 +51,18 @@ def main(argv: list[str] | None = None) -> int:
     pr.add_argument("--out", help="run directory (default: workspace/runs/<service>-<env>)")
     pr.add_argument("--dry-run", action="store_true", help="print the PR description; don't touch GitHub")
 
+    platform = sub.add_parser("platform", help="platform admin actions (central collector)")
+    psub = platform.add_subparsers(dest="action", required=True)
+    for name, text in [("deploy-collector", "open a PR that deploys a new central collector"),
+                       ("link-collector", "record an existing central collector in the profile"),
+                       ("status", "show the central collector's state")]:
+        a = psub.add_parser(name, help=text)
+        a.add_argument("--profile", default=str(ROOT / "profiles" / "default.yaml"))
+        if name == "deploy-collector":
+            a.add_argument("--dry-run", action="store_true", help="validate and print the bundle; don't open a PR")
+        if name == "link-collector":
+            a.add_argument("--endpoint", required=True, help="OTLP/HTTP endpoint, e.g. http://otel.observability.svc:4318")
+
     sub.add_parser("schema", help="write JSON Schemas to schemas/")
 
     args = parser.parse_args(argv)
@@ -57,6 +72,8 @@ def main(argv: list[str] | None = None) -> int:
         return _draft(args)
     if args.command == "pr":
         return _pr(args)
+    if args.command == "platform":
+        return _platform(args)
     return _onboard(args)
 
 
@@ -200,6 +217,36 @@ def _pr(args) -> int:
         return 1
     action = "Opened" if result.created else "Updated"
     print(f"{action} {result.url}" + ("" if result.pushed else " (branch already up to date)"))
+    return 0
+
+
+def _platform(args) -> int:
+    from . import platform as plat
+    from .pr import PRError
+
+    try:
+        if args.action == "link-collector":
+            plat.link_collector(Path(args.profile), args.endpoint)
+            print(f"Linked: services onboarded with {args.profile} will send to {args.endpoint}")
+            return 0
+        profile = FactoryProfile.load(args.profile)
+        if args.action == "status":
+            print("\n".join(plat.collector_status(profile)))
+            return 0
+        bundle, result = plat.deploy_collector(profile, dry_run=args.dry_run)
+    except (ValueError, ValidationError, PRError) as exc:
+        print(f"error: {exc}", file=sys.stderr)
+        return 1
+    print(f"Collector bundle valid ({len(bundle.files)} files); services will send to {bundle.endpoint}")
+    for note in bundle.notes:
+        print(f"  - {note}")
+    if args.dry_run:
+        for path, text in bundle.files.items():
+            print(f"\n--- {path}\n{text}")
+        return 0
+    print(("Opened " if result.created else "Updated ") + result.url
+          + ("" if result.pushed else " (branch already up to date)"))
+    print("\nBefore merging:\n" + "\n".join(f"  - {s}" for s in bundle.admin_steps))
     return 0
 
 

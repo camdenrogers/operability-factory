@@ -52,7 +52,7 @@ def test_pr_description_summarises_and_mentions_nobody(profile, bookshelf_intake
     run_pipeline(profile, bookshelf_intake, out_dir=tmp_path / "out")
     body = render_description(profile, bookshelf_intake, tmp_path / "out", _load_run(tmp_path / "out"))
     assert "| Score | **5** | **85** | 60 |" in body
-    assert "- [ ] Store the value of OTEL_EXPORTER_OTLP_HEADERS" in body
+    assert "Nothing: this PR is complete as is." in body  # central collector + no CI secrets
     assert not re.search(r"(?<![\w.`])@[A-Za-z0-9-]", body), "a bare @handle would notify someone"
 
 

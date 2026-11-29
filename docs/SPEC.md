@@ -91,7 +91,7 @@ The first test service is only the first test subject and demo app. The factory 
 |---|---|
 | 2026-11-28 | Milestone 1 is a reference **design** validated offline. Nothing is applied and the first test service's repo is not changed until the MVP onboards it. |
 | 2026-11-28 | Availability SLOs are request-based at the tier default (tier 2: 99.5%). Server health is a separate heartbeat alert (`not-reporting`), not an SLO. |
-| 2026-11-28 | Direct OTLP export (no collector) for the first targets. |
+| 2026-11-28 | A central OpenTelemetry collector is part of the factory: an admin deploys a new one (PR to the platform GitOps repo) or links an existing one. Services send to it with no credentials. Direct export remains available (`platform.collector.mode: none`). |
 | 2026-11-28 | The CLI takes a service directory: `opfactory onboard services/<name>` (intake.yaml inside). Milestone 3 adds drafting an intake from a bare repo URL. Run as `python -m opfactory` on macOS (see CLAUDE.md). |
 | 2026-11-28 | Helm charts are edited by the agent and accepted only if `helm template` renders exactly the added env (milestone 3); without the agent the env block is a manual step. Plain Kubernetes manifests and Compose files are edited deterministically. |
 | 2026-11-28 | `opfactory draft <repo>` drafts `services/<name>/intake.yaml` (journeys, owner, tier, open questions) for a human to review; `onboard` then runs from the reviewed intake. |

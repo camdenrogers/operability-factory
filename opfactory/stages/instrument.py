@@ -24,10 +24,12 @@ def run(ctx: RunContext) -> None:
     if target is None:
         raise StageFailed("No deploy config found (Helm chart, Kubernetes manifests or Compose file), so there's "
                           "nowhere to set the OpenTelemetry settings. Add one, or set deploy.path in the intake.")
+    collector = ctx.profile.platform.collector
     try:
-        endpoint = adapter_for(ctx.profile).otlp_endpoint()
+        backend_endpoint = adapter_for(ctx.profile).otlp_endpoint()
     except AdapterError as exc:
         raise StageFailed(str(exc)) from exc
+    endpoint = collector.endpoint if collector.central else backend_endpoint
 
     try:
         plan = pack.instrument(ctx.state["repo"], component, ctx.state["detection"])
@@ -40,9 +42,13 @@ def run(ctx: RunContext) -> None:
     for w in plan.warnings:
         ctx.warn(w)
 
-    env = _env_settings(ctx, manifest, endpoint, plan.env)
-    ctx.log(f"OpenTelemetry settings: {', '.join(s.name for s in env)}",
-            f"Exports straight to {endpoint} over OTLP/HTTP; the auth header comes from a secret, never a file")
+    env = _env_settings(ctx, manifest, endpoint, plan.env, with_credentials=not collector.central)
+    if collector.central:
+        why = (f"Sends to the central collector at {endpoint} ({collector.mode}); the collector holds the backend "
+               "credential, so the service needs no secret")
+    else:
+        why = f"Exports straight to {endpoint} over OTLP/HTTP; the auth header comes from a secret, never a file"
+    ctx.log(f"OpenTelemetry settings: {', '.join(s.name for s in env)}", why)
     try:
         result = ADAPTERS[target.kind].inject(Repo(ctx.repo_dir), target, manifest.name, component.path, env,
                                               environment=manifest.environment, agent=ctx.llm)
@@ -64,12 +70,14 @@ def run(ctx: RunContext) -> None:
     ctx.log("Verified: OpenTelemetry packages present and start command wrapped")
 
 
-def _env_settings(ctx: RunContext, manifest, endpoint: str, pack_env: dict[str, str]) -> list[EnvSetting]:
-    env = Environment(loader=FileSystemLoader(TEMPLATES / "otel"), undefined=StrictUndefined)
+def _env_settings(ctx: RunContext, manifest, endpoint: str, pack_env: dict[str, str],
+                  with_credentials: bool) -> list[EnvSetting]:
+    env = Environment(loader=FileSystemLoader(TEMPLATES / "otel"), undefined=StrictUndefined,
+                      trim_blocks=True, lstrip_blocks=True)
     rendered = env.get_template("env.yaml.j2").render(
         service=manifest.name, environment=manifest.environment, otlp_endpoint=endpoint,
-        headers_secret=ctx.profile.naming["secret_otlp_headers"].format(service=manifest.name,
-                                                                         environment=manifest.environment))
+        headers_secret=ctx.profile.naming["secret_otlp_headers"].format(
+            service=manifest.name, environment=manifest.environment) if with_credentials else None)
     common = yaml.safe_load(rendered)
     settings = [EnvSetting(name=k, value=v.get("value"), secret=v.get("secret")) for k, v in common.items()]
     settings += [EnvSetting(name=k, value=v) for k, v in pack_env.items()]

@@ -34,6 +34,13 @@ class BackendAdapter(ABC):
     def otlp_endpoint(self) -> str: ...
 
     @abstractmethod
+    def collector_exporter(self, token_env: str) -> tuple[dict, dict, dict[str, str]]:
+        """How a central collector forwards to this backend: (extensions, exporters, plain env values).
+
+        The token is read from the environment variable `token_env`, which the deployment fills from a secret.
+        """
+
+    @abstractmethod
     def compile(self, inp: CompileInput) -> tuple[dict[str, str], list[str]]:
         """Return ({relative path: content}, notes on what was decided)."""
 
@@ -63,6 +70,9 @@ class NotImplementedAdapter(BackendAdapter):
         self._fail()
 
     def compile(self, inp: CompileInput):
+        self._fail()
+
+    def collector_exporter(self, token_env: str):
         self._fail()
 
     def validate(self, directory: Path) -> tuple[list[str], dict[str, str]]:
