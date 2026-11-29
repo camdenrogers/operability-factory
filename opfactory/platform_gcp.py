@@ -16,6 +16,7 @@ from __future__ import annotations
 import secrets as pysecrets
 import shutil
 import subprocess
+import time
 from collections.abc import Callable
 from pathlib import Path
 
@@ -77,7 +78,19 @@ def bootstrap_gcp(profile_path: Path, log: Callable[[str], None] = print) -> lis
         accounts = g("billing", "accounts", "list", "--filter=open=true", "--format=value(name)").stdout.split()
         if not accounts:
             raise BootstrapError("No open billing account to link. Cloud Run's free tier still needs one.")
-        g("billing", "projects", "link", project, "--billing-account", accounts[0])
+        # A brand-new project can take a few minutes before billing can see it; the API reports that as
+        # "no permission (or it may not exist)". Wait and retry before giving up.
+        for attempt in range(1, 7):
+            linked = g("billing", "projects", "link", project, "--billing-account", accounts[0], check=False)
+            if linked.returncode == 0:
+                break
+            if attempt == 6:
+                raise BootstrapError(
+                    f"Couldn't link billing to {project} after several tries. If the project is only minutes old, "
+                    "wait a few minutes and re-run; otherwise link it in the Cloud Console (Billing → Account "
+                    "management → Link a project) and re-run.")
+            log(f"… billing can't see the new project yet; retrying in 30s ({attempt}/5)")
+            time.sleep(30)
         log("+ linked billing")
     else:
         log("✓ billing linked")
