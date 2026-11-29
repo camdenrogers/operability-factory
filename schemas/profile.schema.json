@@ -91,9 +91,283 @@
       "title": "BurnRate",
       "type": "object"
     },
-    "CollectorDeploy": {
-      "description": "Where and how the factory deploys a new central collector (as a PR to a GitOps repo).",
+    "CloudRunCollector": {
+      "description": "A collector on Google Cloud Run in the factory's own project (platform.gcp): scales to zero.\n\nDeployed by Terraform in the platform repo, applied by that repo's CI after merge. The URL is public,\nso it only accepts requests carrying the platform's ingest key.",
       "properties": {
+        "target": {
+          "const": "cloud-run",
+          "default": "cloud-run",
+          "title": "Target",
+          "type": "string"
+        },
+        "name": {
+          "default": "otel-gateway",
+          "title": "Name",
+          "type": "string"
+        },
+        "image": {
+          "default": "docker.io/otel/opentelemetry-collector-contrib:0.165.0",
+          "title": "Image",
+          "type": "string"
+        },
+        "max_instances": {
+          "default": 2,
+          "title": "Max Instances",
+          "type": "integer"
+        },
+        "memory": {
+          "default": "512Mi",
+          "title": "Memory",
+          "type": "string"
+        },
+        "path": {
+          "default": "platform/gcp",
+          "description": "Directory for the collector's Terraform in the platform repo",
+          "title": "Path",
+          "type": "string"
+        },
+        "backend_token_secret": {
+          "default": "grafana-otlp-token",
+          "title": "Backend Token Secret",
+          "type": "string"
+        },
+        "ingest_key_secret": {
+          "default": "opfactory-ingest-key",
+          "title": "Ingest Key Secret",
+          "type": "string"
+        }
+      },
+      "title": "CloudRunCollector",
+      "type": "object"
+    },
+    "CollectorSettings": {
+      "description": "The central OpenTelemetry collector services send to.\n\nnone      services export straight to the backend, each with its own credential\ndeploy    the factory deploys a new central collector (admin action: opfactory platform deploy-collector)\nexisting  services send to a collector the platform team already runs (opfactory platform link-collector)",
+      "properties": {
+        "mode": {
+          "default": "none",
+          "enum": [
+            "none",
+            "deploy",
+            "existing"
+          ],
+          "title": "Mode",
+          "type": "string"
+        },
+        "endpoint": {
+          "anyOf": [
+            {
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "description": "OTLP/HTTP endpoint services send to",
+          "title": "Endpoint"
+        },
+        "ingest_key_required": {
+          "default": false,
+          "description": "Services must send the platform ingest key",
+          "title": "Ingest Key Required",
+          "type": "boolean"
+        },
+        "deploy": {
+          "anyOf": [
+            {
+              "discriminator": {
+                "mapping": {
+                  "cloud-run": "#/$defs/CloudRunCollector",
+                  "kubernetes": "#/$defs/KubernetesCollector"
+                },
+                "propertyName": "target"
+              },
+              "oneOf": [
+                {
+                  "$ref": "#/$defs/KubernetesCollector"
+                },
+                {
+                  "$ref": "#/$defs/CloudRunCollector"
+                }
+              ]
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Deploy"
+        }
+      },
+      "title": "CollectorSettings",
+      "type": "object"
+    },
+    "ContactPoint": {
+      "properties": {
+        "type": {
+          "const": "email",
+          "default": "email",
+          "title": "Type",
+          "type": "string"
+        },
+        "address_secret": {
+          "pattern": "^[A-Za-z0-9_.-]+$",
+          "title": "Address Secret",
+          "type": "string"
+        }
+      },
+      "required": [
+        "address_secret"
+      ],
+      "title": "ContactPoint",
+      "type": "object"
+    },
+    "GcpPlatform": {
+      "description": "The factory's own GCP project, separate from every service it onboards.\n\nHosts the Cloud Run collector, the backend secrets, Terraform state and the CI identities.\nThe last four fields are filled in by `opfactory platform bootstrap-gcp`.",
+      "properties": {
+        "project": {
+          "title": "Project",
+          "type": "string"
+        },
+        "region": {
+          "default": "us-central1",
+          "title": "Region",
+          "type": "string"
+        },
+        "state_bucket": {
+          "title": "State Bucket",
+          "type": "string"
+        },
+        "repo": {
+          "description": "GitHub URL of the platform repo (platform Terraform + central apply workflow)",
+          "title": "Repo",
+          "type": "string"
+        },
+        "grafana_token_secret": {
+          "default": "grafana-editor-token",
+          "description": "Backend API token for applies",
+          "title": "Grafana Token Secret",
+          "type": "string"
+        },
+        "contact_point_secret": {
+          "default": "alert-email",
+          "title": "Contact Point Secret",
+          "type": "string"
+        },
+        "project_number": {
+          "anyOf": [
+            {
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Project Number"
+        },
+        "workload_identity_provider": {
+          "anyOf": [
+            {
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Workload Identity Provider"
+        },
+        "deployer_service_account": {
+          "anyOf": [
+            {
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Deployer Service Account"
+        },
+        "apply_service_account": {
+          "anyOf": [
+            {
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Apply Service Account"
+        }
+      },
+      "required": [
+        "project",
+        "state_bucket",
+        "repo"
+      ],
+      "title": "GcpPlatform",
+      "type": "object"
+    },
+    "GrafanaBackend": {
+      "properties": {
+        "url": {
+          "description": "Grafana stack URL (not secret)",
+          "title": "Url",
+          "type": "string"
+        },
+        "prometheus_datasource_uid": {
+          "default": "grafanacloud-prom",
+          "title": "Prometheus Datasource Uid",
+          "type": "string"
+        },
+        "otlp_endpoint": {
+          "description": "OTLP gateway URL (not secret)",
+          "title": "Otlp Endpoint",
+          "type": "string"
+        },
+        "otlp_instance_id": {
+          "description": "Stack instance ID used as the OTLP Basic-auth user (not secret)",
+          "title": "Otlp Instance Id",
+          "type": "string"
+        }
+      },
+      "required": [
+        "url",
+        "otlp_endpoint",
+        "otlp_instance_id"
+      ],
+      "title": "GrafanaBackend",
+      "type": "object"
+    },
+    "Heartbeat": {
+      "properties": {
+        "enabled": {
+          "default": true,
+          "title": "Enabled",
+          "type": "boolean"
+        },
+        "absent_for": {
+          "default": "10m",
+          "pattern": "^\\d+[smhd]$",
+          "title": "Absent For",
+          "type": "string"
+        }
+      },
+      "title": "Heartbeat",
+      "type": "object"
+    },
+    "KubernetesCollector": {
+      "description": "A collector in a Kubernetes cluster, deployed as a PR to the GitOps repo that syncs to it.",
+      "properties": {
+        "target": {
+          "const": "kubernetes",
+          "default": "kubernetes",
+          "title": "Target",
+          "type": "string"
+        },
         "repo": {
           "description": "GitHub URL of the GitOps repo that deploys to the cluster",
           "title": "Repo",
@@ -156,116 +430,7 @@
         "repo",
         "path"
       ],
-      "title": "CollectorDeploy",
-      "type": "object"
-    },
-    "CollectorSettings": {
-      "description": "The central OpenTelemetry collector services send to.\n\nnone      services export straight to the backend, each with its own credential\ndeploy    the factory deploys a new central collector (admin action: opfactory platform deploy-collector)\nexisting  services send to a collector the platform team already runs (opfactory platform link-collector)",
-      "properties": {
-        "mode": {
-          "default": "none",
-          "enum": [
-            "none",
-            "deploy",
-            "existing"
-          ],
-          "title": "Mode",
-          "type": "string"
-        },
-        "endpoint": {
-          "anyOf": [
-            {
-              "type": "string"
-            },
-            {
-              "type": "null"
-            }
-          ],
-          "default": null,
-          "description": "OTLP/HTTP endpoint services send to",
-          "title": "Endpoint"
-        },
-        "deploy": {
-          "anyOf": [
-            {
-              "$ref": "#/$defs/CollectorDeploy"
-            },
-            {
-              "type": "null"
-            }
-          ],
-          "default": null
-        }
-      },
-      "title": "CollectorSettings",
-      "type": "object"
-    },
-    "ContactPoint": {
-      "properties": {
-        "type": {
-          "const": "email",
-          "default": "email",
-          "title": "Type",
-          "type": "string"
-        },
-        "address_secret": {
-          "pattern": "^[A-Za-z0-9_.-]+$",
-          "title": "Address Secret",
-          "type": "string"
-        }
-      },
-      "required": [
-        "address_secret"
-      ],
-      "title": "ContactPoint",
-      "type": "object"
-    },
-    "GrafanaBackend": {
-      "properties": {
-        "url": {
-          "description": "Grafana stack URL (not secret)",
-          "title": "Url",
-          "type": "string"
-        },
-        "prometheus_datasource_uid": {
-          "default": "grafanacloud-prom",
-          "title": "Prometheus Datasource Uid",
-          "type": "string"
-        },
-        "otlp_endpoint": {
-          "description": "OTLP gateway URL (not secret)",
-          "title": "Otlp Endpoint",
-          "type": "string"
-        },
-        "otlp_instance_id": {
-          "description": "Stack instance ID used as the OTLP Basic-auth user (not secret)",
-          "title": "Otlp Instance Id",
-          "type": "string"
-        }
-      },
-      "required": [
-        "url",
-        "otlp_endpoint",
-        "otlp_instance_id"
-      ],
-      "title": "GrafanaBackend",
-      "type": "object"
-    },
-    "Heartbeat": {
-      "properties": {
-        "enabled": {
-          "default": true,
-          "title": "Enabled",
-          "type": "boolean"
-        },
-        "absent_for": {
-          "default": "10m",
-          "pattern": "^\\d+[smhd]$",
-          "title": "Absent For",
-          "type": "string"
-        }
-      },
-      "title": "Heartbeat",
+      "title": "KubernetesCollector",
       "type": "object"
     },
     "LatencyDefault": {
@@ -291,11 +456,23 @@
     },
     "PlatformSettings": {
       "properties": {
+        "gcp": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/GcpPlatform"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null
+        },
         "collector": {
           "$ref": "#/$defs/CollectorSettings",
           "default": {
             "mode": "none",
             "endpoint": null,
+            "ingest_key_required": false,
             "deploy": null
           }
         }
@@ -423,9 +600,11 @@
     "platform": {
       "$ref": "#/$defs/PlatformSettings",
       "default": {
+        "gcp": null,
         "collector": {
           "deploy": null,
           "endpoint": null,
+          "ingest_key_required": false,
           "mode": "none"
         }
       }

@@ -41,8 +41,12 @@ def test_first_service_codeowners_ci_and_readiness(profile, first_service_intake
     workflow = ctx.changes[".github/workflows/operability.yml"].after
     jobs = yaml.safe_load(workflow)["jobs"]
     assert set(jobs) == {"validate", "plan", "apply"}
-    uses = re.findall(r"uses: (\S+)", workflow)
-    assert uses and all(re.search(r"@[0-9a-f]{40}$", u) for u in uses), "actions must be pinned to commit SHAs"
+    # Plan and apply call the platform's central workflow; no credential steps in the service repo.
+    central = "camdenrogers/operability-factory/.github/workflows/operability-apply.yml@main"
+    assert jobs["plan"]["uses"] == central and jobs["apply"]["uses"] == central
+    step_uses = [s["uses"] for s in jobs["validate"]["steps"] if "uses" in s]
+    assert step_uses and all(re.search(r"@[0-9a-f]{40}$", u) for u in step_uses), "actions must be pinned to SHAs"
+    assert "secrets" not in workflow and "gcloud" not in workflow
     readiness = ctx.state["readiness"]
     assert (readiness["before"]["score"], readiness["after"]["score"]) == (10, 95)  # as the reference predicted
 
@@ -52,7 +56,7 @@ def test_pr_description_summarises_and_mentions_nobody(profile, bookshelf_intake
     run_pipeline(profile, bookshelf_intake, out_dir=tmp_path / "out")
     body = render_description(profile, bookshelf_intake, tmp_path / "out", _load_run(tmp_path / "out"))
     assert "| Score | **5** | **85** | 60 |" in body
-    assert "Nothing: this PR is complete as is." in body  # central collector + no CI secrets
+    assert "platform ingest key" in body  # the one thing the service team stores
     assert not re.search(r"(?<![\w.`])@[A-Za-z0-9-]", body), "a bare @handle would notify someone"
 
 

@@ -1,10 +1,11 @@
 {
   "$defs": {
     "CiSettings": {
-      "description": "How the generated workflow gets credentials for `terraform plan/apply`. Without it, CI only validates.",
+      "description": "How the generated workflow gets credentials for `terraform plan/apply`. Without it, CI only validates.\n\ncentral                the factory's apply workflow does it with the platform's identity (no secrets in the repo)\ngcp-workload-identity  the repo's own GCP identity reads secrets from its own Secret Manager\ngithub-secrets         the repo's GitHub Actions secrets",
       "properties": {
         "auth": {
           "enum": [
+            "central",
             "gcp-workload-identity",
             "github-secrets"
           ],

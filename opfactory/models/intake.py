@@ -83,8 +83,13 @@ class GcpWorkloadIdentity(BaseModel):
 
 
 class CiSettings(BaseModel):
-    """How the generated workflow gets credentials for `terraform plan/apply`. Without it, CI only validates."""
-    auth: Literal["gcp-workload-identity", "github-secrets"]
+    """How the generated workflow gets credentials for `terraform plan/apply`. Without it, CI only validates.
+
+    central                the factory's apply workflow does it with the platform's identity (no secrets in the repo)
+    gcp-workload-identity  the repo's own GCP identity reads secrets from its own Secret Manager
+    github-secrets         the repo's GitHub Actions secrets
+    """
+    auth: Literal["central", "gcp-workload-identity", "github-secrets"]
     gcp: GcpWorkloadIdentity | None = None
     # Names (never values) of the secrets holding the backend API token and the alert contact address.
     grafana_token_secret: str = "ci-grafana-sa-token"

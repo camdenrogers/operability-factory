@@ -3,6 +3,7 @@
   opfactory draft <repo-url-or-path>     agent drafts services/<name>/intake.yaml for a human to review
   opfactory onboard services/<name>      run the pipeline for a service (dir with intake.yaml, or the file)
   opfactory pr services/<name>           open or update the PR for the last reviewed run (the approval step)
+  opfactory platform bootstrap-gcp       admin, once: create the factory's GCP project, CI identities and secrets
   opfactory platform deploy-collector    admin: open a PR that deploys the central OpenTelemetry collector
   opfactory platform link-collector --endpoint URL   admin: use a collector the platform team already runs
   opfactory platform status              admin: collector mode, deploy PR, and whether its telemetry arrives
@@ -53,7 +54,8 @@ def main(argv: list[str] | None = None) -> int:
 
     platform = sub.add_parser("platform", help="platform admin actions (central collector)")
     psub = platform.add_subparsers(dest="action", required=True)
-    for name, text in [("deploy-collector", "open a PR that deploys a new central collector"),
+    for name, text in [("bootstrap-gcp", "create the factory's own GCP project, CI identities and secrets (once)"),
+                       ("deploy-collector", "open a PR that deploys a new central collector"),
                        ("link-collector", "record an existing central collector in the profile"),
                        ("status", "show the central collector's state")]:
         a = psub.add_parser(name, help=text)
@@ -228,6 +230,15 @@ def _platform(args) -> int:
         if args.action == "link-collector":
             plat.link_collector(Path(args.profile), args.endpoint)
             print(f"Linked: services onboarded with {args.profile} will send to {args.endpoint}")
+            return 0
+        if args.action == "bootstrap-gcp":
+            from .platform_gcp import BootstrapError, bootstrap_gcp
+            try:
+                pending = bootstrap_gcp(Path(args.profile), log=lambda line: print("  " + line))
+            except BootstrapError as exc:
+                print(f"error: {exc}", file=sys.stderr)
+                return 1
+            print("\nStill to do:\n" + "\n".join(f"  - {p}" for p in pending) if pending else "\nBootstrap complete.")
             return 0
         profile = FactoryProfile.load(args.profile)
         if args.action == "status":

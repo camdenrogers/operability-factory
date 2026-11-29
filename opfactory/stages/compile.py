@@ -4,7 +4,8 @@ from __future__ import annotations
 import tempfile
 from pathlib import Path
 
-from ..adapters import AdapterError, CompileInput, adapter_for
+from ..adapters import CompileInput, adapter_for
+from ..tools import ToolError as AdapterError  # adapter or tool failures
 from ..pipeline import OPERABILITY_DIR, RunContext, StageFailed
 
 

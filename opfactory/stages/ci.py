@@ -5,7 +5,7 @@ from __future__ import annotations
 from jinja2 import Environment, FileSystemLoader, StrictUndefined
 
 from .. import TEMPLATES
-from ..pipeline import RunContext
+from ..pipeline import RunContext, StageFailed
 
 WORKFLOW = ".github/workflows/operability.yml"
 TERRAFORM_VERSION = "1.17.2"
@@ -32,13 +32,24 @@ def run(ctx: RunContext) -> None:
                       block_start_string="[%", block_end_string="%]",
                       trim_blocks=True, lstrip_blocks=True, keep_trailing_newline=True)
     ci = ctx.intake.ci
+    gcp = ctx.profile.platform.gcp
+    central_workflow = None
+    if ci and ci.auth == "central":
+        if gcp is None:
+            raise StageFailed("ci.auth is central, but the profile has no platform.gcp (the factory's project).")
+        from ..platform_gcp import APPLY_WORKFLOW
+        from ..pr import github_slug
+        central_workflow = f"{github_slug(gcp.repo)}/{APPLY_WORKFLOW}@main"
     text = env.get_template("operability.yml.j2").render(
-        ci=ci, actions=ACTIONS, terraform_version=TERRAFORM_VERSION,
+        ci=ci, actions=ACTIONS, terraform_version=TERRAFORM_VERSION, central_workflow=central_workflow,
         default_branch=ctx.state.get("default_branch", "main"),
         grafana_url=ctx.profile.backend.grafana.url.rstrip("/"),
     )
     ctx.write(WORKFLOW, text, "validates operability/ on PRs" + ("; plans on PRs and applies after merge" if ci else ""))
-    if ci:
+    if ci and ci.auth == "central":
+        ctx.log(f"{WORKFLOW}: validate here; plan and apply in the platform's central workflow",
+                f"Calls {central_workflow}: the service repo holds no backend credentials")
+    elif ci:
         ctx.log(f"{WORKFLOW}: validate + plan on PRs ({ci.auth}), apply after merge",
                 "The factory never applies; CI does, after a human approves and merges")
         how = (f"Secret Manager in project {ci.gcp.secret_project}" if ci.gcp else "GitHub Actions secrets")

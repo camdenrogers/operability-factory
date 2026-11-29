@@ -21,7 +21,15 @@ def profile(monkeypatch) -> FactoryProfile:
     """The real default profile, with fake (non-secret) stack settings so tests never need .env."""
     for k, v in FAKE_STACK.items():
         monkeypatch.setenv(k, v)
-    return FactoryProfile.load(ROOT / "profiles" / "default.yaml")
+    loaded = FactoryProfile.load(ROOT / "profiles" / "default.yaml")
+    # As if `opfactory platform bootstrap-gcp` had run (fake identifiers; nothing real).
+    data = loaded.model_dump()
+    data["platform"]["gcp"].update(
+        project_number="123456789", deployer_service_account="platform-deployer@p.iam.gserviceaccount.com",
+        apply_service_account="operability-apply@p.iam.gserviceaccount.com",
+        workload_identity_provider="projects/123456789/locations/global/workloadIdentityPools/github/providers/github")
+    data["platform"]["collector"]["endpoint"] = None
+    return FactoryProfile.model_validate(data)
 
 
 @pytest.fixture
@@ -29,6 +37,16 @@ def direct_profile(profile) -> FactoryProfile:
     """The default profile with no central collector: services export straight to the backend."""
     from opfactory.models.profile import PlatformSettings
     return profile.model_copy(update={"platform": PlatformSettings()})
+
+
+@pytest.fixture
+def k8s_profile(profile) -> FactoryProfile:
+    """The default profile with an in-cluster collector (GitOps deploy) instead of Cloud Run."""
+    data = profile.model_dump()
+    data["platform"]["collector"] = {"mode": "deploy", "deploy": {
+        "target": "kubernetes", "repo": "https://github.com/example/platform", "path": "deploy/observability",
+        "secret_store": "gcp-secret-manager", "token_secret": "grafana-otlp-token"}}
+    return FactoryProfile.model_validate(data)
 
 
 @pytest.fixture

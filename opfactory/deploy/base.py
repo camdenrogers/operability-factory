@@ -15,6 +15,7 @@ class EnvSetting:
     name: str
     value: str | None = None  # plain value, or
     secret: str | None = None  # name of a secret (Kubernetes Secret, env var for compose) holding it
+    hint: str | None = None  # what the secret's value looks like, for the manual step
 
 
 @dataclass
@@ -63,5 +64,5 @@ def dump_all(y: YAML, docs: list) -> str:
 
 
 def secret_step(setting: EnvSetting, how: str) -> str:
-    return (f"Store the value of {setting.name} in {how} named `{setting.secret}`. For Grafana Cloud the value is "
-            "`Authorization=Basic%20<base64 of instance-id:token>`. Never commit it.")
+    value = f" The value is {setting.hint}." if setting.hint else ""
+    return f"Store the value of {setting.name} in {how} named `{setting.secret}`.{value} Never commit it."

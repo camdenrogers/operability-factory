@@ -11,6 +11,8 @@ from jinja2 import Environment, FileSystemLoader, StrictUndefined
 
 from ... import TEMPLATES, WORKSPACE
 from ...models.profile import GrafanaBackend, duration_seconds
+from ...tools import last_lines as _last_lines
+from ...tools import terraform as _terraform
 from ..base import AdapterError, BackendAdapter, CompileInput
 from . import promql
 from .hcl import to_hcl
@@ -68,8 +70,13 @@ class GrafanaAdapter(BackendAdapter):
                      "(OTel http.server.request.duration -> http_server_request_duration_seconds)")
 
         backend = None
-        if inp.intake.terraform_backend:
-            tb = inp.intake.terraform_backend
+        tb = inp.intake.terraform_backend
+        gcp = inp.profile.platform.gcp
+        if tb is None and gcp is not None:
+            # Default: the platform's own state bucket, so service repos need no state storage of their own.
+            from ...models.intake import TerraformBackend
+            tb = TerraformBackend(type="gcs", config={"bucket": gcp.state_bucket, "prefix": "operability"})
+        if tb is not None:
             config = dict(tb.config)
             key = "prefix" if tb.type == "gcs" else "key"
             suffix = f"{m.name}/{m.environment}" + ("/terraform.tfstate" if key == "key" else "")
@@ -121,20 +128,3 @@ class GrafanaAdapter(BackendAdapter):
                 # Commit the lock so CI installs exactly the provider that was validated.
                 extra[".terraform.lock.hcl"] = lock.read_text()
         return problems, extra
-
-
-def _terraform(args: list[str], cwd: Path, check: bool = True) -> subprocess.CompletedProcess:
-    exe = shutil.which("terraform")
-    if not exe:
-        raise AdapterError("terraform is not installed or not on PATH; generated Terraform can't be validated.")
-    cache = WORKSPACE / ".terraform-plugins"
-    cache.mkdir(parents=True, exist_ok=True)
-    env = {**os.environ, "TF_PLUGIN_CACHE_DIR": str(cache), "TF_IN_AUTOMATION": "1", "CHECKPOINT_DISABLE": "1"}
-    result = subprocess.run([exe, *args], cwd=cwd, env=env, capture_output=True, text=True, timeout=300)
-    if check and result.returncode != 0:
-        raise AdapterError(f"terraform {args[0]} failed: {_last_lines(result.stderr or result.stdout)}")
-    return result
-
-
-def _last_lines(text: str, n: int = 6) -> str:
-    return " | ".join(line for line in text.strip().splitlines()[-n:] if line.strip())

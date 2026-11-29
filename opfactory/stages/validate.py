@@ -5,7 +5,7 @@ import yaml
 from pydantic import ValidationError
 
 from .. import secrets
-from ..adapters import AdapterError
+from ..tools import ToolError as AdapterError  # adapter or tool failures
 from ..models.manifest import ServiceManifest
 from ..openslo import OpenSLODocument
 from ..pipeline import OPERABILITY_DIR, RunContext, StageFailed

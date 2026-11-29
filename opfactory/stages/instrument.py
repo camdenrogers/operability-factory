@@ -29,6 +29,9 @@ def run(ctx: RunContext) -> None:
         backend_endpoint = adapter_for(ctx.profile).otlp_endpoint()
     except AdapterError as exc:
         raise StageFailed(str(exc)) from exc
+    if collector.central and not collector.endpoint:
+        raise StageFailed("The central collector isn't deployed yet, so services have nowhere to send telemetry. "
+                          "A platform admin runs `opfactory platform bootstrap-gcp` (or links an existing collector).")
     endpoint = collector.endpoint if collector.central else backend_endpoint
 
     try:
@@ -42,10 +45,16 @@ def run(ctx: RunContext) -> None:
     for w in plan.warnings:
         ctx.warn(w)
 
-    env = _env_settings(ctx, manifest, endpoint, plan.env, with_credentials=not collector.central)
+    with_credentials = not collector.central or collector.ingest_key_required
+    env = _env_settings(ctx, manifest, endpoint, plan.env, with_credentials=with_credentials)
+    for s in env:
+        if s.secret:
+            s.hint = ("`Authorization=Bearer%20<platform ingest key>`; the platform team provides the key"
+                      if collector.central else "`Authorization=Basic%20<base64 of instance-id:token>` for Grafana Cloud")
     if collector.central:
-        why = (f"Sends to the central collector at {endpoint} ({collector.mode}); the collector holds the backend "
-               "credential, so the service needs no secret")
+        key = " with the platform ingest key" if collector.ingest_key_required else " with no credentials"
+        why = (f"Sends to the central collector at {endpoint}{key}; only the collector holds the backend "
+               "credential")
     else:
         why = f"Exports straight to {endpoint} over OTLP/HTTP; the auth header comes from a secret, never a file"
     ctx.log(f"OpenTelemetry settings: {', '.join(s.name for s in env)}", why)

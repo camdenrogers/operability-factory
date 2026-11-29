@@ -63,7 +63,30 @@ jobs:
       - run: terraform -chdir="$TF_DIR" fmt -check -diff -no-color
       - run: terraform -chdir="$TF_DIR" init -backend=false -input=false -no-color
       - run: terraform -chdir="$TF_DIR" validate -no-color
-[% if ci %]
+[% if ci and ci.auth == "central" %]
+
+  # Plan and apply run in the platform's central workflow with the platform's identity:
+  # this repo holds no credentials for the observability backend.
+  plan:
+    if: github.event_name == 'pull_request' && github.event.pull_request.head.repo.full_name == github.repository
+    needs: validate
+    permissions:
+      contents: read
+      id-token: write
+    uses: [[ central_workflow ]]
+    with:
+      mode: plan
+
+  apply:
+    if: github.event_name == 'push'
+    needs: validate
+    permissions:
+      contents: read
+      id-token: write
+    uses: [[ central_workflow ]]
+    with:
+      mode: apply
+[% elif ci %]
 
   plan:
     # Fork pull requests get no credentials, so they validate but don't plan.

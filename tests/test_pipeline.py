@@ -38,10 +38,20 @@ def test_flask_sample_end_to_end(profile, bookshelf_intake, tmp_path):
     assert len([f for f in out if f.startswith("operability/openslo/")]) == 3
     assert len([f for f in out if f.startswith("operability/runbooks/")]) == 7  # 3 SLOs x 2 burn rates + heartbeat
     run = json.loads((tmp_path / "out" / "run.json").read_text())
-    assert run["ok"] and run["manual_steps"] == []  # central collector: nothing for the service team to do
+    assert run["ok"]
     names = container_env(out["k8s/deployment.yaml"])
+    # Central collector on Cloud Run: the service sends to it with the platform ingest key, not a backend credential.
+    assert names["OTEL_EXPORTER_OTLP_ENDPOINT"]["value"] == "https://otel-gateway-123456789.us-central1.run.app"
+    assert names["OTEL_EXPORTER_OTLP_HEADERS"]["valueFrom"]["secretKeyRef"]["optional"] is True
+    assert run["manual_steps"] and "platform ingest key" in run["manual_steps"][0]
+
+
+@needs_terraform
+def test_in_cluster_collector_needs_no_service_secret(k8s_profile, bookshelf_intake, tmp_path):
+    ctx = run_pipeline(k8s_profile, bookshelf_intake, out_dir=tmp_path / "out")
+    names = container_env(ctx.changes["k8s/deployment.yaml"].after)
     assert names["OTEL_EXPORTER_OTLP_ENDPOINT"]["value"] == "http://otel-gateway.observability.svc.cluster.local:4318"
-    assert "OTEL_EXPORTER_OTLP_HEADERS" not in names
+    assert "OTEL_EXPORTER_OTLP_HEADERS" not in names and ctx.manual_steps == []
 
 
 @needs_terraform
@@ -66,7 +76,9 @@ def test_first_service_end_to_end_matches_reference(profile, first_service_intak
     # Same SLIs and thresholds as the hand-written reference (reference/pcfb/terraform).
     assert 'http_route=\\"/api/predict\\",le=\\"0.5\\"' in locals_tf
     assert 'threshold        = "0.0720"' in locals_tf and 'threshold        = "0.0300"' in locals_tf
-    assert 'prefix = "operability/pcfb-backend/test"' in out["operability/terraform/versions.tf"]
+    versions = out["operability/terraform/versions.tf"]
+    assert 'bucket = "operability-factory-mvp-tfstate"' in versions  # the platform's bucket, not the service's
+    assert 'prefix = "operability/pcfb-backend/test"' in versions
     # Helm templates aren't edited yet (milestone 3); the env block is a manual step instead.
     assert "backend/Dockerfile" in out and not any(f.startswith("deploy/") for f in out)
     assert any("deploy/charts/pcfb/templates" in s for s in ctx.manual_steps)

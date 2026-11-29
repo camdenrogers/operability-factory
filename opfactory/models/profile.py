@@ -2,7 +2,7 @@
 from __future__ import annotations
 
 import re
-from typing import Literal
+from typing import Annotated, Literal
 
 from pydantic import BaseModel, Field, model_validator
 
@@ -61,8 +61,9 @@ class Heartbeat(BaseModel):
     absent_for: str = Field(default="10m", pattern=DURATION)
 
 
-class CollectorDeploy(BaseModel):
-    """Where and how the factory deploys a new central collector (as a PR to a GitOps repo)."""
+class KubernetesCollector(BaseModel):
+    """A collector in a Kubernetes cluster, deployed as a PR to the GitOps repo that syncs to it."""
+    target: Literal["kubernetes"] = "kubernetes"
     repo: str = Field(description="GitHub URL of the GitOps repo that deploys to the cluster")
     path: str = Field(description="Directory in that repo synced to the cluster (e.g. by Argo CD or Flux)")
     namespace: str = "observability"
@@ -76,6 +77,25 @@ class CollectorDeploy(BaseModel):
     token_secret: str = Field(default="otel-backend-token", description="Name of the token in the secret store")
 
 
+class CloudRunCollector(BaseModel):
+    """A collector on Google Cloud Run in the factory's own project (platform.gcp): scales to zero.
+
+    Deployed by Terraform in the platform repo, applied by that repo's CI after merge. The URL is public,
+    so it only accepts requests carrying the platform's ingest key.
+    """
+    target: Literal["cloud-run"] = "cloud-run"
+    name: str = "otel-gateway"
+    image: str = "docker.io/otel/opentelemetry-collector-contrib:0.165.0"
+    max_instances: int = 2
+    memory: str = "512Mi"
+    path: str = Field(default="platform/gcp", description="Directory for the collector's Terraform in the platform repo")
+    backend_token_secret: str = "grafana-otlp-token"
+    ingest_key_secret: str = "opfactory-ingest-key"
+
+
+CollectorDeploy = KubernetesCollector  # earlier name
+
+
 class CollectorSettings(BaseModel):
     """The central OpenTelemetry collector services send to.
 
@@ -85,7 +105,8 @@ class CollectorSettings(BaseModel):
     """
     mode: Literal["none", "deploy", "existing"] = "none"
     endpoint: str | None = Field(default=None, description="OTLP/HTTP endpoint services send to")
-    deploy: CollectorDeploy | None = None
+    ingest_key_required: bool = Field(default=False, description="Services must send the platform ingest key")
+    deploy: Annotated[KubernetesCollector | CloudRunCollector, Field(discriminator="target")] | None = None
 
     @model_validator(mode="after")
     def _complete(self) -> CollectorSettings:
@@ -94,8 +115,10 @@ class CollectorSettings(BaseModel):
         if self.mode == "deploy":
             if self.deploy is None:
                 raise ValueError("platform.collector.mode is deploy but platform.collector.deploy is missing")
-            if not self.endpoint:
+            if self.deploy.target == "kubernetes" and not self.endpoint:
                 self.endpoint = f"http://{self.deploy.name}.{self.deploy.namespace}.svc.cluster.local:4318"
+            if self.deploy.target == "cloud-run":
+                self.ingest_key_required = True  # public URL: never accept anonymous telemetry
         return self
 
     @property
@@ -103,8 +126,43 @@ class CollectorSettings(BaseModel):
         return self.mode in ("deploy", "existing")
 
 
+class GcpPlatform(BaseModel):
+    """The factory's own GCP project, separate from every service it onboards.
+
+    Hosts the Cloud Run collector, the backend secrets, Terraform state and the CI identities.
+    The last four fields are filled in by `opfactory platform bootstrap-gcp`.
+    """
+    project: str
+    region: str = "us-central1"
+    state_bucket: str
+    repo: str = Field(description="GitHub URL of the platform repo (platform Terraform + central apply workflow)")
+    grafana_token_secret: str = Field(default="grafana-editor-token", description="Backend API token for applies")
+    contact_point_secret: str = "alert-email"
+    project_number: str | None = None
+    workload_identity_provider: str | None = None
+    deployer_service_account: str | None = None
+    apply_service_account: str | None = None
+
+    @property
+    def bootstrapped(self) -> bool:
+        return all([self.project_number, self.workload_identity_provider, self.deployer_service_account,
+                    self.apply_service_account])
+
+
 class PlatformSettings(BaseModel):
+    gcp: GcpPlatform | None = None
     collector: CollectorSettings = CollectorSettings()
+
+    @model_validator(mode="after")
+    def _cloud_run_needs_gcp(self) -> PlatformSettings:
+        d = self.collector.deploy
+        if self.collector.mode == "deploy" and d is not None and d.target == "cloud-run":
+            if self.gcp is None:
+                raise ValueError("A cloud-run collector needs platform.gcp (the factory's own project)")
+            if not self.collector.endpoint and self.gcp.project_number:
+                # Cloud Run's deterministic URL: known as soon as the project exists.
+                self.collector.endpoint = f"https://{d.name}-{self.gcp.project_number}.{self.gcp.region}.run.app"
+        return self
 
 
 class AgentSettings(BaseModel):

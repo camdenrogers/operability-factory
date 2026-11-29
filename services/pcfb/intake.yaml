@@ -19,20 +19,7 @@ journeys:
     slis: [availability]
     probe: ["GET /api/rankings?limit=25"]
 
-terraform_backend:
-  type: gcs
-  config:
-    bucket: pcfb-platform-tfstate
-    prefix: operability
-
-# CI plans on PRs and applies after merge with the repo's existing workload identity setup
-# (same provider and service accounts as its own workflows). Secrets are referenced by name only.
+# Plan and apply happen in the factory's central workflow, with the factory's identity and state bucket:
+# nothing in this service's cloud project or secret store is used.
 ci:
-  auth: gcp-workload-identity
-  gcp:
-    workload_identity_provider: projects/595106518535/locations/global/workloadIdentityPools/github/providers/github
-    planner_service_account: ci-planner@pcfb-platform.iam.gserviceaccount.com
-    deployer_service_account: ci-deployer@pcfb-platform.iam.gserviceaccount.com
-    secret_project: pcfb-platform
-  grafana_token_secret: ci-grafana-sa-token
-  contact_point_secret: alert-email
+  auth: central

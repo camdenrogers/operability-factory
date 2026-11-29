@@ -11,7 +11,10 @@ from ..models.profile import FactoryProfile
 from ..models.specs import AlertSpec, DashboardSpec, SLOSpec
 
 
-class AdapterError(Exception):
+from ..tools import ToolError
+
+
+class AdapterError(ToolError):
     """Shown to the user as the stage's failure message."""
 
 
