@@ -18,10 +18,10 @@ from pathlib import Path
 
 import yaml
 from jinja2 import Environment, FileSystemLoader, StrictUndefined
-from ruamel.yaml import YAML
 
 from . import TEMPLATES
 from .adapters import adapter_for
+from .deploy.base import round_trip_yaml
 from .models.profile import CollectorDeploy, FactoryProfile
 from .pr import PRResult, github_slug, push_and_open
 
@@ -316,8 +316,7 @@ def link_collector(profile_path: Path, endpoint: str) -> None:
     """Record an existing collector in the profile (keeps the file's comments and layout)."""
     if not endpoint.startswith(("http://", "https://")):
         raise ValueError("The endpoint must be an OTLP/HTTP URL, e.g. http://otel-gateway.observability.svc:4318")
-    y = YAML()
-    y.preserve_quotes = True
+    y = round_trip_yaml()  # keeps comments, indentation and line length
     data = y.load(profile_path.read_text())
     platform = data.setdefault("platform", {})
     platform["collector"] = {"mode": "existing", "endpoint": endpoint}

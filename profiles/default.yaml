@@ -25,6 +25,10 @@ platform:
     contact_point_secret: alert-email
     # project_number, workload_identity_provider, deployer_service_account and apply_service_account
     # are filled in by `opfactory platform bootstrap-gcp`.
+    project_number: '616934697611'
+    workload_identity_provider: projects/616934697611/locations/global/workloadIdentityPools/github/providers/github
+    deployer_service_account: platform-deployer@operability-factory.iam.gserviceaccount.com
+    apply_service_account: operability-apply@operability-factory.iam.gserviceaccount.com
   collector:
     mode: deploy
     deploy:

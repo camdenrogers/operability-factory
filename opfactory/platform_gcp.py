@@ -20,8 +20,8 @@ import time
 from collections.abc import Callable
 from pathlib import Path
 
-from ruamel.yaml import YAML
 
+from .deploy.base import round_trip_yaml
 from .models.profile import FactoryProfile
 from .pr import github_slug
 from .secrets import get_setting, redact
@@ -177,8 +177,7 @@ def bootstrap_gcp(profile_path: Path, log: Callable[[str], None] = print) -> lis
 
     # 6. Record what CI needs in the profile (keeps comments)
     provider = f"projects/{number}/locations/global/workloadIdentityPools/{POOL}/providers/{POOL}"
-    y = YAML()
-    y.preserve_quotes = True
+    y = round_trip_yaml()  # keeps comments, indentation and line length
     data = y.load(profile_path.read_text())
     node = data["platform"]["gcp"]
     node["project_number"] = number
