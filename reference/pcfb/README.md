@@ -125,9 +125,9 @@ demo earns the last 5. Weights are a profile setting.
 These can't be confirmed without sending real telemetry. Each becomes a check in the language pack's
 verify step or in `opfactory verify`.
 
-1. **Label names in Grafana Cloud.** Queries assume the OTLP gateway maps `service.name` → `job` (no
-   `service.namespace` set) and promotes `deployment.environment.name` → `deployment_environment_name`.
-   If the environment isn't promoted, filter with a join on `target_info` instead.
+1. **Label names in Grafana Cloud.** ✅ *Verified 2026-11-29* with a test metric sent through the central
+   collector: Grafana Cloud sets `job` from `service.name` (no `service.namespace` set) and keeps
+   `deployment_environment_name` as a label on the series.
 2. **Metric names.** ✅ *Verified 2026-11-28* for FastAPI and Flask with SDK 1.45.2 / 0.66b2
    (`tests/test_python_pack.py::test_metric_contract`): `http_server_request_duration_seconds_{bucket,count}`
    with `http_route` (the framework's route template), `http_response_status_code`, `http_request_method`.

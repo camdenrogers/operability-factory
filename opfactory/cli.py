@@ -257,7 +257,8 @@ def _platform(args) -> int:
         return 0
     print(("Opened " if result.created else "Updated ") + result.url
           + ("" if result.pushed else " (branch already up to date)"))
-    print("\nBefore merging:\n" + "\n".join(f"  - {s}" for s in bundle.admin_steps))
+    steps = "\n".join(f"  - {s}" for s in bundle.admin_steps) or "  nothing: the bootstrap already stored the secrets"
+    print("\nBefore merging:\n" + steps)
     return 0
 
 
