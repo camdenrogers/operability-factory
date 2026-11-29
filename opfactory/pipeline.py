@@ -170,6 +170,7 @@ def write_outputs(ctx: RunContext) -> None:
         "changes": [{"path": c.path, "new": c.before is None, "reason": c.reason} for c in ctx.changes.values()],
         "manual_steps": ctx.manual_steps,
         "readiness": ctx.state.get("readiness"),
+        "slos": [s.model_dump(mode="json") for s in ctx.state.get("slos", [])],
         "agent": ctx.state["agent_usage"].summary() if "agent_usage" in ctx.state else "off",
     }
     (ctx.out_dir / "run.json").write_text(redact(json.dumps(run, indent=2)))

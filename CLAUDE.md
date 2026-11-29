@@ -13,6 +13,7 @@ runbooks, Terraform). Engine first (`opfactory/`, runs headless); UI later (`ui/
 
 ```bash
 python3 -m venv .venv && .venv/bin/pip install -e '.[dev]'
+.venv/bin/streamlit run ui/app.py                              # the UI, at http://localhost:8501
 .venv/bin/python -m opfactory onboard services/bookshelf -v   # second sample, local
 .venv/bin/python -m opfactory onboard services/pcfb -v        # first test service, clones from GitHub
 .venv/bin/python -m opfactory draft <git-url> --name <svc>    # agent drafts services/<svc>/intake.yaml
@@ -56,6 +57,9 @@ Output goes to `workspace/runs/<service>-<env>/` (gitignored): `changes.diff`, `
   its likely failure mode, a deterministic fallback, and offline tests with a scripted model.
 - **Nothing applies.** The factory never applies Terraform or changes Grafana. CI in the target repo applies
   after a human merges.
+- **UI holds no logic.** `ui/views/*.py` only lay out what `opfactory/api.py` returns. Views live in
+  `ui/views/`, never `ui/pages/` (Streamlit would auto-load that folder as a legacy multipage app and
+  bypass `ui/app.py`). Test pages with Streamlit's AppTest (`tests/test_ui.py`).
 - Prefer simple, readable code; this code is presented to clients.
 
 ## Local machine

@@ -16,6 +16,7 @@ intake ─► manifest ─► instrument ─► SLOs ─► alerts ─► dashbo
 ```bash
 python3 -m venv .venv && .venv/bin/pip install -e '.[dev]'
 cp .env.example .env    # fill in; never commit
+.venv/bin/streamlit run ui/app.py                                         # the UI: Intake, Run, Review, Result
 .venv/bin/python -m opfactory onboard services/bookshelf -v              # add --no-agent for no LLM calls
 .venv/bin/python -m opfactory draft https://github.com/org/repo --name svc   # agent drafts an intake
 .venv/bin/python -m opfactory pr services/svc --dry-run                     # preview, then drop --dry-run to open the PR
@@ -29,6 +30,7 @@ a human reviews and merges, and the target repo's CI applies.
 | Path | What |
 |---|---|
 | `opfactory/` | Engine: `pipeline.py`, `stages/`, `packs/` (languages), `deploy/` (deploy targets), `adapters/` (backends), `models/` |
+| `ui/` | Streamlit UI (`app.py` + `views/`); calls `opfactory/api.py` only |
 | `templates/` | Golden templates: OTel env, Terraform for Grafana, runbook |
 | `profiles/` | Factory profiles (one per client/engagement) |
 | `services/` | Per-service intake (and human-edited `service.yaml`) |
@@ -41,4 +43,5 @@ a human reviews and merges, and the target repo's CI applies.
 
 Milestones 1 (reference design), 2 (templates + deterministic engine), 3 (agent: intake drafting,
 render-verified Helm edits, cited runbook notes) and 4 (readiness score, `opfactory pr`, generated CI,
-factory CI) are done. Next: UI (5), fault injection and demo (6).
+factory CI) and 5 (UI) are done, plus a central OpenTelemetry collector on Cloud Run in the factory's own
+GCP project. Next: fault injection and the end-to-end demo (6).
