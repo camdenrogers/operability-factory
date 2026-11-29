@@ -23,7 +23,7 @@ def test_burn_rate_that_can_never_fire_is_rejected(profile):
         FactoryProfile.model_validate(data)
 
 
-def test_profile_refuses_to_reference_secrets(tmp_path, monkeypatch):
+def test_profile_refuses_to_reference_secrets(profile, tmp_path):  # profile fixture sets fake stack env
     data = _profile_data()
     data["backend"]["grafana"]["url"] = "${GRAFANA_SA_TOKEN}"
     path = tmp_path / "p.yaml"
