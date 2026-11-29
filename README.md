@@ -41,7 +41,14 @@ a human reviews and merges, and the target repo's CI applies.
 
 ## Status
 
-Milestones 1 (reference design), 2 (templates + deterministic engine), 3 (agent: intake drafting,
-render-verified Helm edits, cited runbook notes) and 4 (readiness score, `opfactory pr`, generated CI,
-factory CI), 5 (UI), plus a central OpenTelemetry collector on Cloud Run in the factory's own
-GCP project, and 6 (fault injection, load generator, verify; see [docs/DEMO.md](docs/DEMO.md)).
+All six milestones are done:
+
+1. Reference design for the first test service
+2. Templates, config models and the deterministic engine (CLI)
+3. Agent: intake drafting, render-verified Helm edits, runbook notes citing the repo
+4. Readiness score, `opfactory pr`, generated CI, factory CI
+5. UI (Intake, Run, Review, Result)
+6. Fault injection, load generator, `verify`; see [docs/DEMO.md](docs/DEMO.md)
+
+Plus a central OpenTelemetry collector on Cloud Run in the factory's own GCP project, so onboarded services
+need no backend credentials.
